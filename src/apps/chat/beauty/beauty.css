@@ -23,7 +23,7 @@
 .beauty-panel__mask {
   position: absolute;
   inset: 0;
-  background: color-mix(in srgb, var(--ink) 42%, transparent);
+  background: var(--mask);
   opacity: 0;
   transition: opacity var(--dur-normal) var(--ease-out);
   pointer-events: auto;
@@ -499,6 +499,7 @@
 }
 
 .beauty-color {
+  position: relative;
   flex-shrink: 0;
   width: 44px;
   height: 34px;
@@ -507,6 +508,13 @@
   border: var(--border-w) solid var(--line-strong);
   border-radius: var(--radius-sm);
   cursor: pointer;
+}
+
+/* 视觉 34 高，热区补到 44 */
+.beauty-color::after {
+  content: '';
+  position: absolute;
+  inset: -5px 0;
 }
 
 .beauty-range {
@@ -1140,4 +1148,13 @@
   line-height: 1.4;
   word-break: break-word;
   box-sizing: border-box;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beauty-panel__mask,
+  .beauty-panel__sheet,
+  .beauty-mode__item,
+  .beauty-tabs__item {
+    transition: none;
+  }
 }

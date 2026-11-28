@@ -181,7 +181,7 @@
 .api-editor {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: var(--z-drawer);
   display: flex;
   flex-direction: column;
   background: var(--bg);
@@ -1425,7 +1425,7 @@
   align-items: center;
   gap: var(--sp-2);
   width: 100%;
-  min-height: 40px;
+  min-height: var(--tap-min);
   padding: var(--sp-1) 0;
   border: 0;
   background: transparent;
@@ -1523,7 +1523,7 @@
   z-index: 1;
   flex: 1;
   min-width: 0;
-  min-height: 42px;
+  min-height: var(--tap-min);
   padding: 0 var(--sp-4);
   border: 0;
   background: transparent;
@@ -2085,5 +2085,18 @@
   .api-pill[aria-pressed='true']:hover {
     background: var(--accent-hover);
     border-color: var(--accent-hover);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .api-picker__group.is-open .api-picker__site svg,
+  .api-key__choose::before,
+  .api-group__head > svg,
+  .api-view-switch::before,
+  .api-view-switch__item,
+  .api-stat,
+  .api-import-accordion__chev,
+  .api-site-search {
+    transition: none;
   }
 }

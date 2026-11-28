@@ -138,8 +138,9 @@
   --ease-out:   cubic-bezier(0.32, 0.72, 0, 1);
   --ease-jelly: cubic-bezier(0.34, 1.9, 0.4, 1);   /* 回弹带过冲 */
   --dur-press:  80ms;    /* 按下：快 */
+  --dur-fast:   150ms;   /* 轻反馈：箭头翻转、气泡弹出、微状态切换 */
   --dur-release: 650ms;  /* 松开：慢弹回 */
-  --dur-normal: 250ms;   /* 常规过渡：颜色、透明度 */
+  --dur-normal: 250ms;   /* 常规过渡：颜色、透明度、抽屉滑入 */
 
   /* ---------- 纹理：只在白名单位置使用 ---------- */
   --tex-hatch: repeating-linear-gradient(

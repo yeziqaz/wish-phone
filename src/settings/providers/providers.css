@@ -353,7 +353,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--sp-1);
-  min-height: 40px;
+  min-height: var(--tap-min);
   margin-top: var(--sp-2);
   padding: 0 var(--sp-3);
   font: inherit;
@@ -377,10 +377,10 @@
   flex-shrink: 0;
   border: var(--border-w) solid var(--line-strong);
   border-radius: var(--radius-md);
-  overflow: hidden;
 }
 
 .segmented button {
+  position: relative;
   min-height: 36px;
   padding: 0 var(--sp-3);
   font: inherit;
@@ -393,8 +393,20 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* 视觉 36，热区补到 44 */
+.segmented button::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+
 .segmented button:first-child {
   border-left: 0;
+  border-radius: calc(var(--radius-md) - var(--border-w)) 0 0 calc(var(--radius-md) - var(--border-w));
+}
+
+.segmented button:last-child {
+  border-radius: 0 calc(var(--radius-md) - var(--border-w)) calc(var(--radius-md) - var(--border-w)) 0;
 }
 
 .segmented button[aria-checked='true'] {
@@ -568,6 +580,7 @@
 }
 
 .cap {
+  position: relative;
   min-height: 32px;
   padding: 0 var(--sp-3);
   font: inherit;
@@ -578,6 +591,13 @@
   border-radius: var(--radius-full);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* 视觉 32，热区补到 44 */
+.cap::after {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
 }
 
 .cap.is-on {
@@ -967,4 +987,10 @@
 
 .api-provider__pull:active {
   background: var(--surface-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swipe .nav-item {
+    transition: none;
+  }
 }

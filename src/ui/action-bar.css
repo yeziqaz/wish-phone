@@ -14,7 +14,7 @@
 
 .action-bar {
   position: fixed;
-  z-index: 60;
+  z-index: var(--z-drawer);
   display: grid;
   /* 五列折行；保留 8px 热区间距，窄屏允许列宽缩到触控下限。 */
   grid-template-columns: repeat(5, minmax(var(--tap-min), 1fr));

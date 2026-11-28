@@ -368,7 +368,7 @@
   background: var(--surface);
   border: var(--border-w) solid var(--line);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-lift);
 }
 
 .gallery__track {
@@ -594,7 +594,7 @@
 .crop {
   position: fixed;
   inset: 0;
-  z-index: 300;
+  z-index: var(--z-dialog);
   display: flex;
   flex-direction: column;
   padding-top: var(--statusbar-h);

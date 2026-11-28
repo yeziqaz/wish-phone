@@ -813,7 +813,7 @@
   position: absolute;
   inset: 0;
   /* 和聊天设置那块面板用同一个遮罩算法，两块面板看起来才是一个 App */
-  background: color-mix(in srgb, var(--ink) 42%, transparent);
+  background: var(--mask);
   opacity: 0;
   transition: opacity var(--dur-normal) var(--ease-out);
   pointer-events: auto;
@@ -1278,4 +1278,14 @@
 
 .fav-card__btn.is-muted {
   color: var(--ink-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .me-toast,
+  .mo-act,
+  .mo-sheet__mask,
+  .mo-sheet__panel,
+  .cg-head__arrow {
+    transition: none;
+  }
 }
