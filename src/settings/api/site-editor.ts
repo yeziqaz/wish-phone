@@ -181,6 +181,8 @@ async function siteFromCard(card: HTMLElement, item: EditorItem): Promise<Site |
     note: previous?.note ?? '',
     balance: previous?.balance ?? null,
     lastTest: previous?.lastTest ?? null,
+    pinned: previous?.pinned,
+    checkIn: previous?.checkIn,
     createdAt: previous?.createdAt ?? now,
     updatedAt: now,
   };

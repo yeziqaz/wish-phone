@@ -153,6 +153,13 @@ export interface SiteTest {
   message: string;
 }
 
+export interface SiteCheckIn {
+  /** 是否开启每日签到提醒/记录 */
+  enabled: boolean;
+  /** 最近一次签到的本地日期，格式 YYYY-MM-DD */
+  lastDate?: string;
+}
+
 export interface Site {
   id: string;
   name: string;
@@ -169,6 +176,10 @@ export interface Site {
   note: string;
   balance: SiteBalance | null;
   lastTest: SiteTest | null;
+  /** 是否置顶到站点列表最前面 */
+  pinned?: boolean;
+  /** 每日签到记录（可选，向下兼容老数据） */
+  checkIn?: SiteCheckIn;
   createdAt: number;
   updatedAt: number;
 }

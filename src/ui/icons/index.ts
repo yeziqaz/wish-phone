@@ -63,7 +63,11 @@ export type LineIconName =
   | 'moments'
   | 'contacts'
   | 'heart'
-  | 'search';
+  | 'search'
+  | 'pin'
+  | 'copy'
+  | 'external'
+  | 'key';
 
 const LINE: Record<LineIconName, string> = {
   // 云 + 一条底线：服务商
@@ -196,6 +200,29 @@ const LINE: Record<LineIconName, string> = {
   search:
     '<circle cx="11" cy="11" r="6.5"/>' +
     '<path d="m16 16 4.5 4.5"/>',
+
+  // 图钉：置顶
+  pin:
+    '<path d="M12 17v5"/>' +
+    '<path d="M8.5 4h7l-1 5.5 3 2.5v2H6.5v-2l3-2.5z"/>',
+
+  // 复制：叠放的两张纸
+  copy:
+    '<rect x="9" y="9" width="11" height="11" rx="2"/>' +
+    '<path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/>',
+
+  // 外链：方框 + 右上箭头
+  external:
+    '<path d="M14 4h6v6"/>' +
+    '<path d="M10 14 20 4"/>' +
+    '<path d="M19 13.5v4.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4.5"/>',
+
+  // 钥匙：Key 凭据
+  key:
+    '<circle cx="8" cy="14" r="4"/>' +
+    '<path d="m11 11 9-9"/>' +
+    '<path d="m17 5 2.5 2.5"/>' +
+    '<path d="m14.5 7.5 2 2"/>',
 };
 
 const LINE_ATTRS =
