@@ -10,7 +10,6 @@ import {
   filterAndSortSites,
   isCheckedInToday,
   localDateKey,
-  maskSiteKey,
   siteHomeUrl,
 } from '../../core/api-sites-view';
 import type { HealthFilter, TypeFilter } from '../../core/api-sites-view';
@@ -27,7 +26,7 @@ import { mountUsageView } from './assign-usage';
    · 顶部 3 格健康看板（总站点 / 正常 / 异常·未测），点击联动筛选
    · 搜索框 + 类型胶囊复合过滤（只重绘列表区，不碰输入框焦点与软键盘）
    · 折叠式粘贴导入抽屉（有站点默认收起，无站点自动展开引导）
-   · 站点卡片支持置顶、每日打卡签到、官网外链、就地展开 Key 抽屉（脱敏/显隐/复制）
+   · 极简站点卡片：右上角收拢外链 / 按需打卡 / 置顶，轻提示走悬浮 Toast
    ========================================================================== */
 
 export type ApiTab = 'sites' | 'assign' | 'usage';
@@ -49,32 +48,6 @@ function normalizeTab(value: string | null | undefined): ApiTab {
   return value === 'assign' || value === 'usage' || value === 'sites' ? value : 'sites';
 }
 
-async function copyText(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // 某些 WebView / 非安全上下文下退回到隐藏 textarea 复制
-  }
-  try {
-    const area = document.createElement('textarea');
-    area.value = text;
-    area.setAttribute('readonly', '');
-    area.style.position = 'fixed';
-    area.style.opacity = '0';
-    area.style.pointerEvents = 'none';
-    document.body.appendChild(area);
-    area.select();
-    const ok = document.execCommand('copy');
-    area.remove();
-    return ok;
-  } catch {
-    return false;
-  }
-}
-
 export async function mountApiPage(
   root: HTMLElement,
   initialTab?: string | null,
@@ -89,15 +62,7 @@ export async function mountApiPage(
   let searchQuery = '';
   let importOpen = sites.length === 0;
   let importDraftText = '';
-  let statusBanner: { text: string; tone: 'ok' | 'bad' } | null = null;
-  let bannerTimer: number | null = null;
-
-  /** 展开了 Key 抽屉的站点 ID 集合 */
-  const expandedKeys = new Set<string>();
-  /** 显露明文的 Key（`${siteId}:${keyId}`），离开页面即收回 */
-  const revealedKeys = new Set<string>();
-  /** 刚复制成功的 Key，短时显示「已复制」 */
-  const copiedKeys = new Set<string>();
+  let toastTimer: number | null = null;
 
   root.innerHTML = `
     <div class="api-page">
@@ -117,9 +82,11 @@ export async function mountApiPage(
       </div>
 
       <div class="api-body" id="api-body"></div>
+      <div class="api-toast" id="api-toast" role="status" aria-live="polite"></div>
     </div>`;
 
   const bodyHost = root.querySelector<HTMLElement>('#api-body');
+  const toastEl = root.querySelector<HTMLElement>('#api-toast');
   if (!bodyHost) return;
   const body: HTMLElement = bodyHost;
 
@@ -132,29 +99,21 @@ export async function mountApiPage(
         item.aux?.siteId === siteId,
     ).length;
 
-  function showBanner(text: string, tone: 'ok' | 'bad' = 'ok', autoHideMs = 3200): void {
-    statusBanner = { text, tone };
-    if (bannerTimer !== null) window.clearTimeout(bannerTimer);
-    renderBannerSlot();
+  function showToast(text: string, tone: 'ok' | 'bad' = 'ok', autoHideMs = 2000): void {
+    if (!toastEl) return;
+    if (toastTimer !== null) {
+      window.clearTimeout(toastTimer);
+      toastTimer = null;
+    }
+    toastEl.textContent = text;
+    toastEl.classList.toggle('is-bad', tone === 'bad');
+    toastEl.classList.add('is-on');
     if (autoHideMs > 0) {
-      bannerTimer = window.setTimeout(() => {
-        statusBanner = null;
-        bannerTimer = null;
-        renderBannerSlot();
+      toastTimer = window.setTimeout(() => {
+        toastEl.classList.remove('is-on');
+        toastTimer = null;
       }, autoHideMs);
     }
-  }
-
-  function renderBannerSlot(): void {
-    const slot = body.querySelector<HTMLElement>('#api-banner');
-    if (!slot) return;
-    if (!statusBanner) {
-      slot.innerHTML = '';
-      slot.hidden = true;
-      return;
-    }
-    slot.hidden = false;
-    slot.innerHTML = `<p class="field__note ${statusBanner.tone === 'ok' ? 'is-ok' : 'is-bad'}">${esc(statusBanner.text)}</p>`;
   }
 
   function statsHTML(): string {
@@ -176,66 +135,6 @@ export async function mountApiPage(
       </div>`;
   }
 
-  function keyDrawerHTML(site: Site): string {
-    if (!expandedKeys.has(site.id)) return '';
-    if (site.keys.length === 0) {
-      return `
-        <div class="api-keys-drawer">
-          <p class="api-keys-drawer__empty">暂未保存 Key，点上方卡片进详情页添加。</p>
-        </div>`;
-    }
-
-    return `
-      <div class="api-keys-drawer">
-        ${site.keys
-          .map((keyItem, idx) => {
-            const token = `${site.id}:${keyItem.id}`;
-            const isRevealed = revealedKeys.has(token);
-            const isCopied = copiedKeys.has(token);
-            const shown = isRevealed ? keyItem.value : maskSiteKey(keyItem.value);
-            const label = keyItem.label.trim() || `Key ${idx + 1}`;
-            const statusClass = keyItem.abnormal
-              ? 'is-bad'
-              : keyItem.enabled
-                ? 'is-ok'
-                : 'is-off';
-
-            return `
-              <div class="api-key-item">
-                <div class="api-key-item__main">
-                  <div class="api-key-item__head">
-                    <span class="api-key-item__dot ${statusClass}"></span>
-                    <span class="api-key-item__label">${esc(label)}</span>
-                    ${!keyItem.enabled ? '<span class="api-key-item__badge">已停用</span>' : ''}
-                    ${keyItem.abnormal ? '<span class="api-key-item__badge is-bad">异常</span>' : ''}
-                  </div>
-                  <code class="api-key-item__val">${esc(shown)}</code>
-                </div>
-                <div class="api-key-item__ops">
-                  <button
-                    class="api-icon-btn jelly"
-                    type="button"
-                    data-action="reveal-key"
-                    data-site-id="${esc(site.id)}"
-                    data-key-id="${esc(keyItem.id)}"
-                    aria-label="${isRevealed ? '隐藏 Key' : '显示完整 Key'}"
-                    aria-pressed="${isRevealed}"
-                  >${line(isRevealed ? 'eyeOff' : 'eye', 18)}</button>
-                  <button
-                    class="api-icon-btn jelly ${isCopied ? 'is-ok' : ''}"
-                    type="button"
-                    data-action="copy-key"
-                    data-site-id="${esc(site.id)}"
-                    data-key-id="${esc(keyItem.id)}"
-                    aria-label="复制 Key"
-                  >${line(isCopied ? 'check' : 'copy', 18)}</button>
-                </div>
-              </div>`;
-          })
-          .join('')}
-      </div>`;
-  }
-
   function siteCardHTML(site: Site, today: string): string {
     const enabled = site.models.filter((model) => model.enabled).length;
     const light = site.lastTest ? (site.lastTest.ok ? 'is-ok' : 'is-bad') : '';
@@ -243,9 +142,10 @@ export async function mountApiPage(
     const used = usageOf(site.id);
     const kinds = kindsText(site);
     const pinned = Boolean(site.pinned);
-    const checkedToday = isCheckedInToday(site, today);
-    const keysOpen = expandedKeys.has(site.id);
+    const checkInEnabled = site.checkIn?.enabled === true;
+    const checkedToday = checkInEnabled && isCheckedInToday(site, today);
     const homeUrl = siteHomeUrl(site);
+    const noteLine = site.note?.trim().split('\n')[0]?.trim() ?? '';
 
     const metaParts = [
       SITE_TYPE_LABEL[site.siteType],
@@ -257,66 +157,52 @@ export async function mountApiPage(
 
     return `
       <article class="api-site-card ${pinned ? 'is-pinned' : ''}">
-        <button class="api-site-card__body" type="button" data-site="${esc(site.id)}">
-          <span class="api-site__dot ${light}" aria-hidden="true"></span>
-          <span class="api-site__main">
-            <span class="api-site__title-row">
-              ${pinned ? `<span class="api-site__pin-tag">置顶</span>` : ''}
+        <div class="api-site-card__head">
+          <button class="api-site-card__body" type="button" data-site="${esc(site.id)}">
+            <span class="api-site__dot ${light}" aria-hidden="true"></span>
+            <span class="api-site__main">
               <span class="api-site__name">${esc(site.name)}</span>
+              <span class="api-site__meta">${esc(metaParts.join(' · '))}</span>
+              ${noteLine ? `<span class="api-site__note">${esc(noteLine)}</span>` : ''}
             </span>
-            <span class="api-site__meta">${esc(metaParts.join(' · '))}</span>
-          </span>
-          <span class="api-site__tail">${line('chevron', 18)}</span>
-        </button>
-
-        <div class="api-site-card__bar">
-          <button
-            class="api-chip-btn jelly ${keysOpen ? 'is-active' : ''}"
-            type="button"
-            data-action="toggle-keys"
-            data-site-id="${esc(site.id)}"
-            aria-expanded="${keysOpen}"
-          >
-            ${line('key', 15)}
-            <span>Key (${site.keys.length})</span>
           </button>
 
-          <button
-            class="api-chip-btn jelly ${checkedToday ? 'is-done' : ''}"
-            type="button"
-            data-action="checkin"
-            data-site-id="${esc(site.id)}"
-            aria-pressed="${checkedToday}"
-          >
-            ${line('check', 15)}
-            <span>${checkedToday ? '今日已签' : '打卡'}</span>
-          </button>
+          <div class="api-site-card__ops">
+            ${
+              homeUrl
+                ? `<a
+                    class="api-icon-btn jelly"
+                    href="${esc(homeUrl)}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="打开官网"
+                  >${line('external', 17)}</a>`
+                : ''
+            }
 
-          <div class="api-site-card__bar-spacer"></div>
+            ${
+              checkInEnabled
+                ? `<button
+                    class="api-icon-btn jelly ${checkedToday ? 'is-ok' : ''}"
+                    type="button"
+                    data-action="checkin"
+                    data-site-id="${esc(site.id)}"
+                    aria-label="${checkedToday ? '今日已签到，点此撤销' : '今日打卡签到'}"
+                    aria-pressed="${checkedToday}"
+                  >${line('check', 17)}</button>`
+                : ''
+            }
 
-          ${
-            homeUrl
-              ? `<a
-                  class="api-icon-btn jelly"
-                  href="${esc(homeUrl)}"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="打开官网"
-                >${line('external', 17)}</a>`
-              : ''
-          }
-
-          <button
-            class="api-icon-btn jelly ${pinned ? 'is-active' : ''}"
-            type="button"
-            data-action="pin"
-            data-site-id="${esc(site.id)}"
-            aria-label="${pinned ? '取消置顶' : '置顶站点'}"
-            aria-pressed="${pinned}"
-          >${line('pin', 17)}</button>
+            <button
+              class="api-icon-btn jelly ${pinned ? 'is-active' : ''}"
+              type="button"
+              data-action="pin"
+              data-site-id="${esc(site.id)}"
+              aria-label="${pinned ? '取消置顶' : '置顶站点'}"
+              aria-pressed="${pinned}"
+            >${line('pin', 17)}</button>
+          </div>
         </div>
-
-        ${keyDrawerHTML(site)}
       </article>`;
   }
 
@@ -407,8 +293,6 @@ export async function mountApiPage(
         </div>
       </section>
 
-      <div id="api-banner" class="api-banner" ${statusBanner ? '' : 'hidden'}></div>
-
       ${
         sites.length > 0
           ? `
@@ -450,8 +334,6 @@ export async function mountApiPage(
 
       <div id="api-sites-slot">${sitesListHTML()}</div>
     `;
-
-    renderBannerSlot();
 
     const pasteEl = body.querySelector<HTMLTextAreaElement>('#api-paste');
     const searchEl = body.querySelector<HTMLInputElement>('#api-search');
@@ -536,20 +418,12 @@ export async function mountApiPage(
       if (actionBtn) {
         const action = actionBtn.dataset.action;
         const siteId = actionBtn.dataset.siteId ?? '';
-        const keyId = actionBtn.dataset.keyId ?? '';
 
         if (action === 'reset-filter') {
           healthFilter = 'all';
           typeFilter = 'all';
           searchQuery = '';
           if (searchEl) searchEl.value = '';
-          updateSitesList();
-          return;
-        }
-
-        if (action === 'toggle-keys' && siteId) {
-          if (expandedKeys.has(siteId)) expandedKeys.delete(siteId);
-          else expandedKeys.add(siteId);
           updateSitesList();
           return;
         }
@@ -561,19 +435,6 @@ export async function mountApiPage(
 
         if (action === 'checkin' && siteId) {
           void toggleCheckIn(siteId);
-          return;
-        }
-
-        if (action === 'reveal-key' && siteId && keyId) {
-          const token = `${siteId}:${keyId}`;
-          if (revealedKeys.has(token)) revealedKeys.delete(token);
-          else revealedKeys.add(token);
-          updateSitesList();
-          return;
-        }
-
-        if (action === 'copy-key' && siteId && keyId) {
-          void handleCopyKey(siteId, keyId);
           return;
         }
         return;
@@ -595,7 +456,7 @@ export async function mountApiPage(
     sites[idx] = updated;
     updateSitesList();
     await putSite(updated);
-    showBanner(nextPinned ? `已置顶「${updated.name}」` : `已取消置顶「${updated.name}」`, 'ok', 2000);
+    showToast(nextPinned ? `已置顶「${updated.name}」` : `已取消置顶「${updated.name}」`, 'ok', 2000);
   }
 
   async function toggleCheckIn(siteId: string): Promise<void> {
@@ -614,30 +475,11 @@ export async function mountApiPage(
     sites[idx] = updated;
     updateSitesList();
     await putSite(updated);
-    showBanner(
+    showToast(
       alreadyDone ? `已撤销「${updated.name}」今日打卡` : `「${updated.name}」今日已打卡`,
       'ok',
-      2200,
+      2000,
     );
-  }
-
-  async function handleCopyKey(siteId: string, keyId: string): Promise<void> {
-    const site = sites.find((s) => s.id === siteId);
-    const keyItem = site?.keys.find((k) => k.id === keyId);
-    if (!keyItem) return;
-    const ok = await copyText(keyItem.value);
-    if (!ok) {
-      showBanner('复制失败，请点眼睛展开后手动复制。', 'bad');
-      return;
-    }
-    const token = `${siteId}:${keyId}`;
-    copiedKeys.add(token);
-    updateSitesList();
-    showBanner('Key 已复制到剪贴板', 'ok', 1800);
-    window.setTimeout(() => {
-      copiedKeys.delete(token);
-      if (tab === 'sites') updateSitesList();
-    }, 1600);
   }
 
   function openImport(drafts: SiteDraft[]): void {
@@ -671,7 +513,7 @@ export async function mountApiPage(
 
     if (tab === 'sites') {
       renderSitesShell();
-      if (note) showBanner(note, 'ok');
+      if (note) showToast(note, 'ok');
     }
   }
 

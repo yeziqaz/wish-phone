@@ -3,6 +3,7 @@ import { esc } from '../../core/dom';
 import { deleteSite, getSite, listAssignments, newId, putSite } from '../../core/db';
 import type { Assignment, Site, SiteKey, SiteType } from '../../core/api-types';
 import { CAPABILITY_LABEL, SITE_TYPE_LABEL } from '../../core/api-types';
+import { isCheckedInToday, localDateKey } from '../../core/api-sites-view';
 import { normalizeBaseUrl } from '../../core/api-catalog';
 import { line } from '../../ui/icons';
 import { testSite } from '../../ai/adapters/openai';
@@ -13,27 +14,28 @@ import { mountSiteLogsTab } from './tab-logs';
 /* ==========================================================================
    站点详情页（设计文档 §6）
 
-   四个 Tab：模型 → 日志 → 限制 → 配置，默认打开模型。
+   五个 Tab：模型 → 日志 → 限制 → 配置 → 高级，默认打开模型。
    顶部信息卡在所有 Tab 下都固定显示（§6.1）。
 
-   步骤 4 只做「配置 Tab」。模型 Tab 是步骤 5，日志/限制 是步骤 8/10，
-   都先给一句明确的占位，不做假界面。
+   · 「配置」聚焦核心连接信息：名称 / 地址 / 站点类型 / Key 管理 / 删除站点
+   · 「高级」收拢低频项：每日打卡签到开关 / 官网链接列表 / 长文本备注
 
    ⚠️ 其它改动会即时落库；配置 Tab 底部另提供「保存修改」按钮，
       用来把当前改动覆盖保存到当前站点、不影响即时保存机制。
       删除不可逆，所以它走就地二次确认。
    ========================================================================== */
 
-type Tab = 'models' | 'logs' | 'limits' | 'config';
+type Tab = 'models' | 'logs' | 'limits' | 'config' | 'advanced';
 
 const TAB_LABEL: Record<Tab, string> = {
   models: '模型',
   logs: '日志',
   limits: '限制',
   config: '配置',
+  advanced: '高级',
 };
 
-const TAB_ORDER: Tab[] = ['models', 'logs', 'limits', 'config'];
+const TAB_ORDER: Tab[] = ['models', 'logs', 'limits', 'config', 'advanced'];
 const SITE_TYPES: SiteType[] = ['official', 'relay', 'aggregator'];
 
 /** Key 只露首尾，中间打码。用户点眼睛才看全 */
@@ -150,7 +152,7 @@ export async function mountSiteDetail(root: HTMLElement, siteId: string): Promis
             : ''
         }
 
-        <button class="api-hero__note" type="button" data-goto-config>
+        <button class="api-hero__note" type="button" data-goto-advanced>
           <span>${current.note ? esc(current.note.split('\n')[0] ?? '') : '还没有备注'}</span>
           ${line('chevron', 16)}
         </button>
@@ -210,17 +212,6 @@ export async function mountSiteDetail(root: HTMLElement, siteId: string): Promis
       </section>
 
       <section class="api-section">
-        <h3 class="api-section__title">官网链接</h3>
-        <div id="api-link-list"></div>
-        <button class="btn btn--sm jelly" type="button" data-add-link>${line('plus', 16)}添加链接</button>
-      </section>
-
-      <section class="api-section">
-        <h3 class="api-section__title">备注</h3>
-        <textarea class="input textarea" data-field="note" rows="4" placeholder="记点注意事项，比如「晚高峰很慢」「周末容易断」">${esc(current.note)}</textarea>
-      </section>
-
-      <section class="api-section">
         <div class="row-actions">
           <button class="btn btn--primary jelly" type="button" data-save-site>保存修改</button>
         </div>
@@ -238,8 +229,55 @@ export async function mountSiteDetail(root: HTMLElement, siteId: string): Promis
       </section>`;
 
     renderKeys();
-    renderLinks();
     void renderRefs();
+  }
+
+  // ================================================================ 高级 Tab
+
+  function renderAdvanced(): void {
+    const current = site;
+    if (!current) return;
+
+    const checkInEnabled = current.checkIn?.enabled === true;
+    const checkedToday = checkInEnabled && isCheckedInToday(current, localDateKey());
+    const lastDate = current.checkIn?.lastDate;
+    const checkInHint = !checkInEnabled
+      ? '关闭时不会在站点列表里显示打卡按钮。'
+      : checkedToday
+        ? `今日已完成签到（${lastDate}）。`
+        : lastDate
+          ? `上次签到：${lastDate}，今日尚未签到。`
+          : '开启后会在站点列表右上角显示一键打卡按钮。';
+
+    bodyEl.innerHTML = `
+      <section class="api-section">
+        <h3 class="api-section__title">每日打卡签到</h3>
+
+        <div class="api-switch-row">
+          <span class="api-switch-row__main">
+            <span class="api-switch-row__label">启用每日签到打卡</span>
+            <span class="api-switch-row__hint" data-checkin-hint>${esc(checkInHint)}</span>
+          </span>
+          <label class="switch">
+            <input type="checkbox" data-checkin-enabled${checkInEnabled ? ' checked' : ''} aria-label="启用每日签到打卡" />
+            <span class="switch__track"></span>
+          </label>
+        </div>
+      </section>
+
+      <section class="api-section">
+        <h3 class="api-section__title">官网链接</h3>
+        <div id="api-link-list"></div>
+        <button class="btn btn--sm jelly" type="button" data-add-link>${line('plus', 16)}添加链接</button>
+      </section>
+
+      <section class="api-section">
+        <h3 class="api-section__title">备注</h3>
+        <textarea class="input textarea" data-field="note" rows="4" placeholder="记点注意事项，比如「晚高峰很慢」「周末容易断」">${esc(current.note)}</textarea>
+        <p class="field__note" data-note-status></p>
+      </section>`;
+
+    renderLinks();
   }
 
   function renderKeys(): void {
@@ -344,6 +382,7 @@ export async function mountSiteDetail(root: HTMLElement, siteId: string): Promis
   function render(): void {
     if (!site) return;
     if (tab === 'config') renderConfig();
+    else if (tab === 'advanced') renderAdvanced();
     else if (tab === 'models') mountModelsTab(bodyEl, site, renderHero);
     else if (tab === 'limits') mountLimitsTab(bodyEl, site, renderHero);
     else void mountSiteLogsTab(bodyEl, site);
@@ -393,10 +432,10 @@ export async function mountSiteDetail(root: HTMLElement, siteId: string): Promis
       return;
     }
 
-    if (target.closest('[data-goto-config]')) {
-      tab = 'config';
+    if (target.closest('[data-goto-advanced]')) {
+      tab = 'advanced';
       for (const item of root.querySelectorAll<HTMLElement>('[data-tab]')) {
-        item.setAttribute('aria-selected', String(item.dataset.tab === 'config'));
+        item.setAttribute('aria-selected', String(item.dataset.tab === 'advanced'));
       }
       render();
     }
@@ -404,6 +443,69 @@ export async function mountSiteDetail(root: HTMLElement, siteId: string): Promis
 
   bodyEl.addEventListener('click', (event) => {
     const target = event.target as HTMLElement;
+
+    // ---- Key 使用方式（轮询 / 固定）与固定选中位
+    const fixed = target.closest<HTMLElement>('[data-key-fixed]');
+    if (fixed?.dataset.keyFixed) {
+      const pickedId = fixed.dataset.keyFixed;
+      void commit(
+        (value) => {
+          value.keyMode = 'fixed';
+          value.fixedKeyId = pickedId;
+        },
+        renderKeys,
+      );
+      return;
+    }
+
+    const mode = target.closest<HTMLElement>('[data-mode]');
+    if (mode) {
+      const next = mode.dataset.mode === 'fixed' ? 'fixed' : 'roundrobin';
+      void commit(
+        (value) => {
+          value.keyMode = next;
+          value.fixedKeyId =
+            next === 'fixed' ? (value.keys.find((item) => item.enabled)?.id ?? '') : '';
+        },
+        renderConfig,
+      );
+      return;
+    }
+
+    // ---- 保存修改按钮
+    if (target.closest('[data-save-site]')) {
+      const saveNote = bodyEl.querySelector<HTMLElement>('[data-save-note]');
+      const current = site;
+      if (!current) return;
+      const nameEl = bodyEl.querySelector<HTMLInputElement>('[data-field="name"]');
+      const urlEl = bodyEl.querySelector<HTMLInputElement>('[data-field="url"]');
+      const typeEl = bodyEl.querySelector<HTMLSelectElement>('[data-field="siteType"]');
+
+      if (urlEl) {
+        const { url } = normalizeBaseUrl(urlEl.value.trim(), current.protocol);
+        if (!url) {
+          showNote(saveNote, '地址不能空着', false);
+          urlEl.value = current.url;
+          return;
+        }
+        urlEl.value = url;
+      }
+
+      void commit(
+        (value) => {
+          const nextName = nameEl?.value.trim();
+          if (nextName) value.name = nextName;
+          else if (nameEl) nameEl.value = value.name;
+          if (urlEl) {
+            const { url } = normalizeBaseUrl(urlEl.value.trim(), value.protocol);
+            if (url) value.url = url;
+          }
+          if (typeEl) value.siteType = typeEl.value as SiteType;
+        },
+        () => {},
+      ).then(() => showNote(saveNote, '已保存到当前站点', true));
+      return;
+    }
 
     // ---- Key：眼睛 / 备注名 / 删除 / 新增
 
@@ -520,6 +622,33 @@ export async function mountSiteDetail(root: HTMLElement, siteId: string): Promis
   bodyEl.addEventListener('change', (event) => {
     const target = event.target as HTMLElement;
 
+    const checkInToggle = target.closest<HTMLInputElement>('[data-checkin-enabled]');
+    if (checkInToggle) {
+      const nextEnabled = checkInToggle.checked;
+      void commit(
+        (value) => {
+          value.checkIn = {
+            enabled: nextEnabled,
+            lastDate: value.checkIn?.lastDate,
+          };
+        },
+        () => {
+          const hintEl = bodyEl.querySelector<HTMLElement>('[data-checkin-hint]');
+          if (!hintEl || !site) return;
+          const checkedToday = nextEnabled && isCheckedInToday(site, localDateKey());
+          const lastDate = site.checkIn?.lastDate;
+          hintEl.textContent = !nextEnabled
+            ? '关闭时不会在站点列表里显示打卡按钮。'
+            : checkedToday
+              ? `今日已完成签到（${lastDate}）。`
+              : lastDate
+                ? `上次签到：${lastDate}，今日尚未签到。`
+                : '开启后会在站点列表右上角显示一键打卡按钮。';
+        },
+      );
+      return;
+    }
+
     const enabled = target.closest<HTMLInputElement>('[data-key-enabled]');
     if (enabled) {
       const id = enabled.closest<HTMLElement>('[data-key]')?.dataset.key;
@@ -535,73 +664,10 @@ export async function mountSiteDetail(root: HTMLElement, siteId: string): Promis
       return;
     }
 
-    const fixed = target.closest<HTMLElement>('[data-key-fixed]');
-    if (fixed?.dataset.keyFixed) {
-      const pickedId = fixed.dataset.keyFixed;
-      void commit(
-        (value) => {
-          value.keyMode = 'fixed';
-          value.fixedKeyId = pickedId;
-        },
-        // 重画一次：选中的圆点要跳过去，不然只有第一次点有效
-        renderKeys,
-      );
-      return;
-    }
-
-    const mode = target.closest<HTMLElement>('[data-mode]');
-    if (mode) {
-      const next = mode.dataset.mode === 'fixed' ? 'fixed' : 'roundrobin';
-      void commit(
-        (value) => {
-          value.keyMode = next;
-          value.fixedKeyId =
-            next === 'fixed' ? (value.keys.find((item) => item.enabled)?.id ?? '') : '';
-        },
-        renderKeys,
-      );
-      return;
-    }
-
     const field = target.closest<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
       '[data-field]',
     );
     if (field) void commitField(field);
-
-    if (target.closest('[data-save-site]')) {
-      const saveNote = bodyEl.querySelector<HTMLElement>('[data-save-note]');
-      const current = site;
-      if (!current) return;
-      const nameEl = bodyEl.querySelector<HTMLInputElement>('[data-field="name"]');
-      const urlEl = bodyEl.querySelector<HTMLInputElement>('[data-field="url"]');
-      const typeEl = bodyEl.querySelector<HTMLSelectElement>('[data-field="siteType"]');
-      const noteEl = bodyEl.querySelector<HTMLTextAreaElement>('[data-field="note"]');
-
-      if (urlEl) {
-        const { url } = normalizeBaseUrl(urlEl.value.trim(), current.protocol);
-        if (!url) {
-          showNote(saveNote, '地址不能空着', false);
-          urlEl.value = current.url;
-          return;
-        }
-        urlEl.value = url;
-      }
-
-      void commit(
-        (value) => {
-          const nextName = nameEl?.value.trim();
-          if (nextName) value.name = nextName;
-          else if (nameEl) nameEl.value = value.name;
-          if (urlEl) {
-            const { url } = normalizeBaseUrl(urlEl.value.trim(), value.protocol);
-            if (url) value.url = url;
-          }
-          if (typeEl) value.siteType = typeEl.value as SiteType;
-          if (noteEl) value.note = noteEl.value;
-        },
-        () => {},
-      ).then(() => showNote(saveNote, '已保存到当前站点', true));
-    }
   });
 
   // 文本框用失焦保存，避免每敲一个字就写一次库
@@ -667,7 +733,8 @@ export async function mountSiteDetail(root: HTMLElement, siteId: string): Promis
       await commit((value) => {
         value.note = field.value;
       }, () => {});
-      showNote(note, '备注已保存', true);
+      const noteStatus = bodyEl.querySelector<HTMLElement>('[data-note-status]');
+      showNote(noteStatus, '备注已保存', true);
     }
   }
 
