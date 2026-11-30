@@ -1343,3 +1343,158 @@
 .wallet-quick__item:active {
   background: color-mix(in srgb, var(--ink) 8%, var(--surface-2));
 }
+
+/* ==========================================================================
+   只读资料卡页（/chat/:id/profile）
+   从聊天室点头像进来。这里是「看」，不是「改」——
+   所以一个输入框都没有，全是静态文字。
+   ========================================================================== */
+.profile-page {
+  gap: var(--sp-4);
+}
+
+/* ---------- 头部：大头像 + 名字 ---------- */
+.profile-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-5) var(--sp-4);
+  background: var(--surface);
+  border: var(--border-w) solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.profile-hero__avatar {
+  margin-bottom: var(--sp-1);
+}
+.profile-hero__name {
+  margin: 0;
+  font-size: var(--fs-title);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tracking-tight);
+  color: var(--ink);
+  text-align: center;
+  word-break: break-word;
+}
+.profile-hero__nickname {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
+.profile-hero__relation {
+  margin: 0;
+  padding: 2px var(--sp-2);
+  font-size: var(--fs-caption);
+  color: var(--ink-2);
+  background: var(--surface-2);
+  border-radius: var(--radius-full);
+}
+.profile-hero__badge {
+  margin: 0;
+  font-size: var(--fs-caption);
+  color: var(--warning);
+}
+
+/* ---------- 照片：横向一排，能滑 ---------- */
+.profile-photos {
+  display: flex;
+  gap: var(--sp-2);
+  overflow-x: auto;
+  padding-bottom: var(--sp-1);
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.profile-photos::-webkit-scrollbar {
+  display: none;
+}
+.profile-photo {
+  flex: 0 0 auto;
+  width: 132px;
+  height: 176px;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+/* ---------- 人设 / 性格 / 场景 ---------- */
+.profile-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.profile-block {
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--surface);
+  border: var(--border-w) solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.profile-block__label {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-semibold);
+  color: var(--ink-3);
+  letter-spacing: var(--tracking-wide, 0.02em);
+}
+.profile-block__text {
+  margin: 0;
+  font-size: var(--fs-base);
+  line-height: 1.6;
+  color: var(--ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ---------- 资料行 ---------- */
+.profile-meta {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: var(--border-w) solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.profile-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-4);
+  min-height: var(--tap-min);
+  box-sizing: border-box;
+}
+.profile-row + .profile-row {
+  border-top: var(--border-w) solid var(--line);
+}
+.profile-row__label {
+  flex-shrink: 0;
+  min-width: 5em;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
+.profile-row__value {
+  min-width: 0;
+  font-size: var(--fs-sm);
+  color: var(--ink);
+  text-align: right;
+  margin-left: auto;
+  word-break: break-word;
+}
+
+/* ---------- 标签 ---------- */
+.profile-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.profile-tag {
+  padding: 3px var(--sp-2);
+  font-size: var(--fs-caption);
+  color: var(--ink-2);
+  background: var(--surface-2);
+  border-radius: var(--radius-full);
+}
+
+/* ---------- 底部按钮：撑满，和设置页一致 ---------- */
+.profile-chat-btn {
+  width: 100%;
+  margin-top: var(--sp-2);
+}

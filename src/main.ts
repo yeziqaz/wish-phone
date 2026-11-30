@@ -19,6 +19,7 @@ import { mountDataStore } from './settings/data-store';
 import { mountSettings } from './settings/settings';
 import { mountChatHome } from './apps/chat/home/chat-home';
 import { mountFavoritesView } from './apps/chat/home/favorites-view';
+import { mountProfileView } from './apps/chat/home/profile-view';
 import { mountChat } from './apps/chat/room/room';
 import { mountWorldEdit } from './settings/worlds/world-edit';
 import { mountLoreList } from './settings/lore/lore-list';
@@ -72,6 +73,12 @@ route('/character/:id', ({ params, query }) =>
 route('/chat', () => void mountChatHome(app));
 // 注意：'/chat/favorites' 必须排在 '/chat/:id' 前面，否则 favorites 会被当成 id
 route('/chat/favorites', () => void mountFavoritesView(app));
+// 注意：'/chat/:id/profile' 必须排在 '/chat/:id' 前面。
+// 路由正则的动态段是 ([^/]+)，不会跨 '/'，所以两条其实不会互相吃掉；
+// 但顺序先具体后通配是这个仓库一贯的写法，别改回去。
+route('/chat/:id/profile', ({ params }) =>
+  void mountProfileView(app, params.id ?? ''),
+);
 route('/chat/:id', ({ params }) => mountChat(app, params.id ?? ''));
 route('/help', () => mountPlaceholder('帮助'));
 

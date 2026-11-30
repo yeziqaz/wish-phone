@@ -70,6 +70,11 @@ const RENDER_LIMIT = 60;
 /* 两条气泡之间的停顿：真人在微信上连发，中间大约就是这个节奏。
    太短像机器一次性吐出来，太长会让人等得烦。 */
 const BUBBLE_GAP_MS = 260;
+/* 点头像后等多久才当「单击」处理。
+   双击要留给「戳一戳」，所以第一下必须等一下 —— 立刻跳走的话，
+   第二下就落在资料页上了，永远戳不到。
+   260ms 和气泡停顿同值：手感上是同一档「稍等一下」。 */
+const AVATAR_TAP_DELAY_MS = 260;
 
 const TYPING_INTERVAL = 20;
 const TYPING_FRAMES = 90;
@@ -1105,8 +1110,11 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
       enterMultiMode(msg.id);
     }
   };
-
-
+  /* 点头像的「等一下再决定是单击还是双击」定时器。
+     双击戳一戳还没做，这一版只用来区分「别把第一下当单击立刻跳页」。
+     必须声明在下面那个 click 监听之前 —— 监听里读写它，
+     声明写在后面对 TDZ 来说是「看着能跑、其实靠时序」的写法。 */
+  let avatarTapTimer: number | null = null;
   /* ---------- 轻点仅用于多选，普通气泡没有第二套操作入口 ---------- */
   list.addEventListener('click', (event) => {
     // 长按刚生效，这一次 click 是它的尾巴，吞掉
@@ -1123,6 +1131,23 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
     const msgId = row.dataset.msgId;
     const msg = messages.find((item) => item.id === msgId);
     if (!msg) return;
+    /* 点对方头像：进只读资料页。
+       为什么不在第一下就跳走：双击头像要「戳一戳」。
+       第一下立刻 navigate，第二下就落在新页面上，永远戳不到。
+       所以先等 260ms —— 没人补第二下，才当单击处理。 */
+    const avatarEl = target.closest<HTMLElement>('.msg-avatar');
+    if (avatarEl && msg.role !== 'user') {
+      if (avatarTapTimer !== null) {
+        window.clearTimeout(avatarTapTimer);
+        avatarTapTimer = null;
+        return;
+      }
+      avatarTapTimer = window.setTimeout(() => {
+        avatarTapTimer = null;
+        navigate(`/chat/${encodeURIComponent(character.id)}/profile`);
+      }, AVATAR_TAP_DELAY_MS);
+      return;
+    }
     /* 对方发来、还没收的钱：点一下卡片就算收下。
        只认 role === 'assistant' —— 自己发出去的那张，钱早扣了，
        再点一下又入账一次，就凭空造钱了。 */
@@ -1234,5 +1259,10 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
   // 路由切走时把视口的监听和定时器一起收掉（它们不全在本模块里）
   return () => {
     viewport.dispose();
+    // 头像那一下的延时器也得撤，否则切走 260ms 后还会把人拽到资料页
+    if (avatarTapTimer !== null) {
+      window.clearTimeout(avatarTapTimer);
+      avatarTapTimer = null;
+    }
   };
 }
