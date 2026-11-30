@@ -46,6 +46,19 @@ export function timeHTML(iso: string): string {
   return `<div class="chat-time">${esc(timeLabel(iso))}</div>`;
 }
 
+/**
+ * 系统消息：一条居中的小字。
+ *
+ * 和气泡的区别不只是长得不一样 —— 它没有「说话人」，
+ * 所以没有头像、没有左右对齐、没有尾巴。
+ * 「你戳了戳小舞」这种事，画成气泡反而像是有人在说话。
+ */
+export function systemRowHTML(message: Message): string {
+  return `<div class="msg-row msg-row--system" data-msg-id="${esc(message.id)}">
+    <span class="msg-system">${esc(message.content)}</span>
+  </div>`;
+}
+
 export interface BubbleRowOptions {
   message: Message;
   character: Character;

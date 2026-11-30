@@ -32,8 +32,10 @@ import { drawImage, speakLast, type MediaDeps } from './media';
 import {
   actionNoteHTML,
   bubbleRowHTML,
+  systemRowHTML,
   timeHTML,
 } from './bubbles';
+import { isTapMessage, tapNoticeText, tapPromptText } from './tap';
 import { splitIntoBubbles, splitOptionsFor } from './split';
 import { payContentText, payInfoOf, payKindLabel, withPayStatus, type PayInfo, type PayKind } from './pay';
 import { openPayPanel } from './pay-panel';
@@ -45,7 +47,7 @@ import { avatarDecorOf } from '../beauty/render';
 import { beautyVariables } from '../beauty/css';
 import { activeScheme, adoptLegacyFrame, loadAssets, loadBeauty } from '../beauty/store';
 import { openBeautyPanel } from '../beauty/editor/panel';
-import { actionNoteVisible, displayUserName, userAvatarFrame, walletBalanceValue, changeWalletBalance } from '../../../core/prefs';
+import { actionNoteVisible, displayUserName, sendModeValue, userAvatarFrame, walletBalanceValue, changeWalletBalance } from '../../../core/prefs';
 import { fillPlaceholders } from '../../../core/placeholders';
 import { ApiError } from '../../../ai/errors';
 import './room.css';
@@ -403,6 +405,16 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
   const multiCancel = must<HTMLButtonElement>(root, '#multi-cancel');
 
   let busy = false;
+  let pendingReply = false;
+  let pendingTap = false;
+
+  const syncSendButton = (): void => {
+    const hasDraft = input.value.trim().length > 0;
+    const replyMode = !hasDraft && sendModeValue() === 'manual' && pendingReply;
+    sendButton.classList.toggle('is-reply', replyMode);
+    sendButton.setAttribute('aria-label', replyMode ? '请求 AI 回复' : '发送');
+    sendButton.innerHTML = replyMode ? line('sparkle', 20) : line('send', 20);
+  };
   let pendingQuote: Message | null = null;
   let multiMode = false;
   const selectedIds = new Set<string>();
@@ -549,6 +561,9 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
     isLastAssistant: boolean,
     showActionNote = actionNoteVisible(),
   ): string => {
+    if (message.role === 'system') {
+      return systemRowHTML(message);
+    }
     const pay = payInfoOf(message);
     if (pay) {
       // 对方发来的、还没收的：点一下就算收下
@@ -667,12 +682,22 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
   const requestAssistantResponse = async (): Promise<void> => {
     busy = true;
     sendButton.disabled = true;
+    const withTap = pendingTap;
+    pendingTap = false;
+    pendingReply = false;
+    syncSendButton();
     showTyping();
 
     try {
-      const history = messages.slice(-HISTORY_LIMIT).map(historyMessage);
+      const history = messages
+        .filter((m) => !isTapMessage(m))
+        .slice(-HISTORY_LIMIT)
+        .map(historyMessage);
+      if (withTap) {
+        history.push({ role: 'user', content: tapPromptText(displayUserName()) });
+      }
       // 撤销原文仍作为历史传给 AI，但不再激活世界书关键词。
-      const activeHistory = messages.filter((m) => m.extra?.revoked !== true);
+      const activeHistory = messages.filter((m) => !isTapMessage(m) && m.extra?.revoked !== true);
       const lastUserContent = [...activeHistory].reverse().find((m) => m.role === 'user')?.content ?? '';
       const scanContext = [...activeHistory.slice(-5).map((m) => m.content), lastUserContent].join('\n');
       const system = systemFor(scanContext);
@@ -741,7 +766,12 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
   const send = async (): Promise<void> => {
     if (busy) return;
     const text = input.value.trim();
-    if (!text) return;
+    if (!text) {
+      if (sendModeValue() === 'manual' && pendingReply) {
+        await requestAssistantResponse();
+      }
+      return;
+    }
 
     const quote = pendingQuote;
     input.value = '';
@@ -783,6 +813,46 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
 
     conversation.updatedAt = Date.now();
     await putConversation(conversation);
+    if (sendModeValue() === 'manual') {
+      pendingReply = true;
+      syncSendButton();
+      return;
+    }
+    await requestAssistantResponse();
+  };
+
+  /* ---------- 戳一戳 ---------- */
+  const poke = async (): Promise<void> => {
+    if (busy) return;
+    const tapMessage: Message = {
+      id: newId(),
+      conversationId: conversation.id,
+      role: 'system',
+      content: tapNoticeText(character.name || '对方'),
+      createdAt: new Date().toISOString(),
+      extra: { tap: true },
+    };
+    messages.push(tapMessage);
+    await putMessage(tapMessage);
+    renderCount += 1;
+
+    const prev = messages[messages.length - 2];
+    list.querySelector('.chat-empty')?.remove();
+    if (shouldShowTime(prev, tapMessage)) {
+      list.insertAdjacentHTML('beforeend', timeHTML(tapMessage.createdAt));
+    }
+    list.insertAdjacentHTML('beforeend', rowHTML(tapMessage, false));
+    scrollToBottom();
+
+    conversation.updatedAt = Date.now();
+    await putConversation(conversation);
+
+    pendingTap = true;
+    if (sendModeValue() === 'manual') {
+      pendingReply = true;
+      syncSendButton();
+      return;
+    }
     await requestAssistantResponse();
   };
   /* ---------- 转账 / 红包 ----------
@@ -835,6 +905,11 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
     scrollToBottom();
     conversation.updatedAt = Date.now();
     await putConversation(conversation);
+    if (sendModeValue() === 'manual') {
+      pendingReply = true;
+      syncSendButton();
+      return;
+    }
     await requestAssistantResponse();
   };
   /* ---------- 重新生成最后一条 ---------- */
@@ -933,6 +1008,7 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
       onOpenBeauty: () => openBeauty(),
     }).then((result) => {
       if (result?.actionNoteChanged) renderAllMessages();
+      if (result?.sendModeChanged) syncSendButton();
     });
   });
 
@@ -1140,6 +1216,7 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
       if (avatarTapTimer !== null) {
         window.clearTimeout(avatarTapTimer);
         avatarTapTimer = null;
+        void poke();
         return;
       }
       avatarTapTimer = window.setTimeout(() => {
@@ -1229,6 +1306,7 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
   input.addEventListener('input', () => {
     input.style.height = 'auto';
     input.style.height = `${Math.min(120, input.scrollHeight)}px`;
+    syncSendButton();
   });
 
   let composing = false;

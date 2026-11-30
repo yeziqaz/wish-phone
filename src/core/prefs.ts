@@ -15,6 +15,16 @@ export const SHOW_STATUS_BAR_KEY = 'showStatusBar';
 
 /** 聊天里把角色的动作 / 心理描写单独剥出来显示 */
 export const SHOW_ACTION_NOTE_KEY = 'showActionNote';
+/**
+ * 发消息模式。
+ *   auto   —— 发出去就等 AI 回（现在的行为，默认）
+ *   manual —— 发出去先摆着，等用户再点一次才请求
+ *
+ * 为什么存 prefs 而不是会话属性：这是「用户怎么聊天」的习惯，
+ * 不是「这间聊天室」的属性。换个人聊，习惯还是同一个。
+ */
+export const SEND_MODE_KEY = 'sendMode';
+export type SendMode = 'auto' | 'manual';
 
 /**
  * 「我」的身份 —— 用户在聊天里叫什么、长什么样。
@@ -58,6 +68,8 @@ function emit(): void {
 /** 内存里的一份，给同步渲染用。null = 还没加载 */
 let statusBar: boolean | null = null;
 let actionNote: boolean | null = null;
+/** 发消息模式。null = 还没加载完，按 auto 算 */
+let sendMode: SendMode | null = null;
 
 /** 用户身份。空字符串 = 没设过，界面用「我」兜底 */
 let userName = '';
@@ -70,20 +82,31 @@ let walletBalance: number | null = null;
 
 /** 启动时读一次。没存过就是开 —— 用户没表态时不该「悄悄关掉」 */
 export async function loadPrefs(): Promise<void> {
-  const [barValue, noteValue, nameValue, avatarValue, signatureValue, frameValue, balanceValue] =
-    await Promise.all([
-      getSetting<boolean>(SHOW_STATUS_BAR_KEY),
-      getSetting<boolean>(SHOW_ACTION_NOTE_KEY),
-      getSetting<string>(USER_NAME_KEY),
-      getSetting<string>(USER_AVATAR_KEY),
-      getSetting<string>(USER_SIGNATURE_KEY),
-      getSetting<string>(USER_AVATAR_FRAME_KEY),
-      getSetting<number>(WALLET_BALANCE_KEY),
-    ]);
+  const [
+    barValue,
+    noteValue,
+    nameValue,
+    avatarValue,
+    signatureValue,
+    frameValue,
+    balanceValue,
+    modeValue,
+  ] = await Promise.all([
+    getSetting<boolean>(SHOW_STATUS_BAR_KEY),
+    getSetting<boolean>(SHOW_ACTION_NOTE_KEY),
+    getSetting<string>(USER_NAME_KEY),
+    getSetting<string>(USER_AVATAR_KEY),
+    getSetting<string>(USER_SIGNATURE_KEY),
+    getSetting<string>(USER_AVATAR_FRAME_KEY),
+    getSetting<number>(WALLET_BALANCE_KEY),
+    getSetting<string>(SEND_MODE_KEY),
+  ]);
   // 顶栏：没表态时开（没存过不该「悄悄关掉」）
   statusBar = barValue !== false;
   // 动作描写：没表态时关。这是附加功能，默认不打扰对话
   actionNote = noteValue === true;
+  // 发送模式：没表态时 auto —— 老用户升级后手感不能变
+  sendMode = modeValue === 'manual' ? 'manual' : 'auto';
   userName = typeof nameValue === 'string' ? nameValue : '';
   userAvatar = typeof avatarValue === 'string' ? avatarValue : '';
   userSignature = typeof signatureValue === 'string' ? signatureValue : '';
@@ -118,12 +141,30 @@ export function setStatusBarVisible(on: boolean): void {
 export function actionNoteVisible(): boolean {
   return actionNote === true;
 }
-
 export function setActionNoteVisible(on: boolean): void {
   actionNote = on;
   void setSetting(SHOW_ACTION_NOTE_KEY, on);
   emit();
 }
+
+/**
+ * 发消息模式。
+ *
+ * auto：发出去就收起键盘、等几秒自动请求 AI —— 一直以来的行为。
+ * manual：发出去先摆着，要用户再点一下「请求回复」才发请求。
+ *
+ * 还没加载完时按 auto 算：宁可多问一次，也别让首屏看起来「点了没反应」。
+ */
+export function sendModeValue(): SendMode {
+  return sendMode === 'manual' ? 'manual' : 'auto';
+}
+
+export function setSendMode(mode: SendMode): void {
+  sendMode = mode;
+  void setSetting(SEND_MODE_KEY, mode);
+  emit();
+}
+
 
 
 /* ---------- 「我」的身份 ---------- */

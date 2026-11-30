@@ -1,4 +1,9 @@
-import { actionNoteVisible, setActionNoteVisible } from '../../../core/prefs';
+import {
+  actionNoteVisible,
+  sendModeValue,
+  setActionNoteVisible,
+  setSendMode,
+} from '../../../core/prefs';
 import { line } from '../../../ui/icons';
 
 /* ==========================================================================
@@ -24,15 +29,17 @@ export interface ChatSettingsConfig {
   /** 点了「聊天美化」，交给调用方决定怎么打开 */
   onOpenBeauty?: () => void;
 }
-
 export interface ChatSettingsResult {
   /** 动作 / 心理开关被动过（调用方需要重画消息） */
   actionNoteChanged: boolean;
+  /** 发送模式被动过（调用方可能需要刷新发送按钮态） */
+  sendModeChanged: boolean;
 }
 
 export function openChatSettings(config: ChatSettingsConfig): Promise<ChatSettingsResult | null> {
   return new Promise((resolve) => {
     let actionNoteChanged = false;
+    let sendModeChanged = false;
     let closed = false;
 
     const root = document.createElement('div');
@@ -56,6 +63,16 @@ export function openChatSettings(config: ChatSettingsConfig): Promise<ChatSettin
               </span>
               <span class="switch">
                 <input type="checkbox" id="cs-action-note" ${actionNoteVisible() ? 'checked' : ''}>
+                <span class="switch__track"></span>
+              </span>
+            </label>
+            <label class="cs-row">
+              <span class="cs-row__text">
+                <span class="cs-row__title">手动发送模式</span>
+                <span class="cs-row__sub">打开后可连发多条，再点发送按钮请求 AI 回复</span>
+              </span>
+              <span class="switch">
+                <input type="checkbox" id="cs-manual-send" ${sendModeValue() === 'manual' ? 'checked' : ''}>
                 <span class="switch__track"></span>
               </span>
             </label>
@@ -95,13 +112,13 @@ export function openChatSettings(config: ChatSettingsConfig): Promise<ChatSettin
     root.addEventListener('click', (event) => {
       const target = event.target as HTMLElement;
       if (target.closest('[data-cancel]')) {
-        finish({ actionNoteChanged });
+        finish({ actionNoteChanged, sendModeChanged });
         return;
       }
 
       // 外观全部在「聊天美化」里调，这里只负责把她送过去
       if (target.closest('#cs-beauty')) {
-        finish({ actionNoteChanged });
+        finish({ actionNoteChanged, sendModeChanged });
         config.onOpenBeauty?.();
       }
     });
@@ -111,6 +128,13 @@ export function openChatSettings(config: ChatSettingsConfig): Promise<ChatSettin
       ?.addEventListener('change', (event) => {
         setActionNoteVisible((event.target as HTMLInputElement).checked);
         actionNoteChanged = true;
+      });
+
+    root
+      .querySelector<HTMLInputElement>('#cs-manual-send')
+      ?.addEventListener('change', (event) => {
+        setSendMode((event.target as HTMLInputElement).checked ? 'manual' : 'auto');
+        sendModeChanged = true;
       });
 
     document.addEventListener('keydown', onKey);

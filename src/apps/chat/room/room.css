@@ -1269,3 +1269,30 @@
 .msg-pay.is-clickable {
   cursor: pointer;
 }
+
+/* ==========================================================================
+   系统消息（戳一戳等事件提示）
+   居中一条小字，没有头像和气泡尾巴。
+   ========================================================================== */
+.msg-row--system {
+  justify-content: center;
+  padding: var(--sp-1) 0;
+}
+
+.msg-system {
+  display: inline-block;
+  max-width: 82%;
+  padding: 4px 12px;
+  font-size: var(--fs-caption);
+  line-height: 1.4;
+  color: var(--ink-3);
+  background: var(--surface-2);
+  border-radius: var(--radius-full);
+  text-align: center;
+}
+
+/* 手动发送模式下的「请求 AI 回复」按钮态 */
+.chat-send.is-reply {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
