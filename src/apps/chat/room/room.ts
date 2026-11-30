@@ -35,6 +35,9 @@ import {
   timeHTML,
 } from './bubbles';
 import { splitIntoBubbles, splitOptionsFor } from './split';
+import { payContentText, payInfoOf, payKindLabel, withPayStatus, type PayInfo, type PayKind } from './pay';
+import { openPayPanel } from './pay-panel';
+import { payRowHTML } from './pay-bubble';
 import { openChatSettings } from './settings';
 import { openRoomMenu } from './room-menu';
 import { syncThemeColorFromTop } from '../../../ui/theme-color';
@@ -42,7 +45,7 @@ import { avatarDecorOf } from '../beauty/render';
 import { beautyVariables } from '../beauty/css';
 import { activeScheme, adoptLegacyFrame, loadAssets, loadBeauty } from '../beauty/store';
 import { openBeautyPanel } from '../beauty/editor/panel';
-import { actionNoteVisible, displayUserName, userAvatarFrame } from '../../../core/prefs';
+import { actionNoteVisible, displayUserName, userAvatarFrame, walletBalanceValue, changeWalletBalance } from '../../../core/prefs';
 import { fillPlaceholders } from '../../../core/placeholders';
 import { ApiError } from '../../../ai/errors';
 import './room.css';
@@ -292,6 +295,14 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
                 <span class="drawer-item__icon">${line('mic', 20)}</span>
                 <span class="drawer-item__label">读出来</span>
               </button>
+              <button class="drawer-item" type="button" id="drawer-transfer">
+                <span class="drawer-item__icon">${line('send', 20)}</span>
+                <span class="drawer-item__label">转账</span>
+              </button>
+              <button class="drawer-item" type="button" id="drawer-redpacket">
+                <span class="drawer-item__icon">${line('heart', 20)}</span>
+                <span class="drawer-item__label">红包</span>
+              </button>
               <button class="drawer-item" type="button" id="drawer-model">
                 <span class="drawer-item__icon">${line('provider', 20)}</span>
                 <span class="drawer-item__label" id="drawer-model-label">换模型</span>
@@ -370,6 +381,8 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
   const imageBtn = must<HTMLButtonElement>(root, '#drawer-image');
   const speakBtn = must<HTMLButtonElement>(root, '#drawer-speak');
   const modelBtn = must<HTMLButtonElement>(root, '#drawer-model');
+  const transferBtn = must<HTMLButtonElement>(root, '#drawer-transfer');
+  const redpacketBtn = must<HTMLButtonElement>(root, '#drawer-redpacket');
   const modelLabel = must<HTMLElement>(root, '#drawer-model-label');
   const chatSettingsBtn = must<HTMLButtonElement>(root, '#drawer-settings');
   const moreBtn = must<HTMLButtonElement>(root, '#chat-more');
@@ -519,6 +532,26 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
 
   /* 当前画了多少条（从末尾往前算）。点「看更早的」会往上加。 */
   let renderCount = RENDER_LIMIT;
+  /**
+   * 一条消息该用哪种行来画。
+   *
+   * 钱走卡片（pay-bubble），其余走气泡（bubbles）。
+   * 收在这里是因为有三处要画行（整段重画、发完立刻追加、以后可能还有别的），
+   * 各写一遍判断迟早漏一处 —— 漏了就是「转账显示成一串方括号」。
+   */
+  const rowHTML = (
+    message: Message,
+    isLastAssistant: boolean,
+    showActionNote = actionNoteVisible(),
+  ): string => {
+    const pay = payInfoOf(message);
+    if (pay) {
+      // 对方发来的、还没收的：点一下就算收下
+      const clickable = message.role !== 'user' && pay.status === 'pending';
+      return payRowHTML({ message, character, clickable });
+    }
+    return bubbleRowHTML({ message, character, isLastAssistant, showActionNote });
+  };
   const renderAllMessages = (keepPosition = false): void => {
     /* 记住「离底部有多远」。往上看历史时如果直接重画，画面会跳回顶部，
        用户刚看的那一句就没了。重画完按同样的距离还原，视觉上几乎不动。 */
@@ -548,12 +581,7 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
       }
       list.insertAdjacentHTML(
         'beforeend',
-        bubbleRowHTML({
-          message,
-          character,
-          isLastAssistant: index === lastAssistantIdx,
-          showActionNote,
-        }),
+        rowHTML(message, index === lastAssistantIdx, showActionNote),
       );
     });
     if (keepPosition) list.scrollTop = list.scrollHeight - fromBottom;
@@ -745,18 +773,65 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
       list.insertAdjacentHTML('beforeend', timeHTML(userMessage.createdAt));
     }
     // 用户自己的话不挂动作：括号是他自己的口吻，不拆
-    list.insertAdjacentHTML(
-      'beforeend',
-      bubbleRowHTML({ message: userMessage, character, isLastAssistant: false }),
-    );
+    list.insertAdjacentHTML('beforeend', rowHTML(userMessage, false));
     scrollToBottom();
 
     conversation.updatedAt = Date.now();
     await putConversation(conversation);
-
     await requestAssistantResponse();
   };
+  /* ---------- 转账 / 红包 ----------
 
+     钱包里的钱是真的：先扣，扣不动就不发。顺序不能反 ——
+     先写库后扣钱，一旦扣失败就留下一条「已发出去但没扣款」的白条。
+
+     消息本体只存 extra.pay（数字 + 状态），正文用 payContentText 写成一句人话。
+     AI 的历史只取 role + content（message-state.ts），看不见 extra，
+     所以正文必须自己把「转了多少钱、什么备注」说清楚，否则对方根本接不住。 */
+  const sendPay = async (kind: PayKind): Promise<void> => {
+    if (busy) return;
+    drawer.hidden = true;
+    chatPage.classList.remove('is-drawer');
+    const draft = await openPayPanel({
+      kind,
+      peerName: character.name || '未命名',
+      balance: walletBalanceValue(),
+    });
+    // 用户取消了面板：什么都不发生
+    if (!draft) return;
+    const info: PayInfo = {
+      kind,
+      amount: draft.amount,
+      note: draft.note,
+      status: 'pending',
+    };
+    if (!changeWalletBalance(-info.amount)) {
+      showError(`${payKindLabel(kind)}没发出去：余额不够了，去「我 → 钱包」充一点。`);
+      return;
+    }
+    const payMessage: Message = {
+      id: newId(),
+      conversationId: conversation.id,
+      role: 'user',
+      content: payContentText(info),
+      createdAt: new Date().toISOString(),
+      extra: { pay: { ...info } },
+    };
+    messages.push(payMessage);
+    await putMessage(payMessage);
+    // 同 send：这条是直接追加的，没走重画，已画条数要跟着 +1
+    renderCount += 1;
+    const prev = messages[messages.length - 2];
+    list.querySelector('.chat-empty')?.remove();
+    if (shouldShowTime(prev, payMessage)) {
+      list.insertAdjacentHTML('beforeend', timeHTML(payMessage.createdAt));
+    }
+    list.insertAdjacentHTML('beforeend', rowHTML(payMessage, false));
+    scrollToBottom();
+    conversation.updatedAt = Date.now();
+    await putConversation(conversation);
+    await requestAssistantResponse();
+  };
   /* ---------- 重新生成最后一条 ---------- */
   const retryLast = async (): Promise<void> => {
     if (busy) return;
@@ -796,6 +871,8 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
   retryBtn.addEventListener('click', () => void retryLast());
   imageBtn.addEventListener('click', () => void drawImage(mediaDeps()));
   speakBtn.addEventListener('click', () => void speakLast(mediaDeps()));
+  transferBtn.addEventListener('click', () => void sendPay('transfer'));
+  redpacketBtn.addEventListener('click', () => void sendPay('redpacket'));
 
   /**
    * 打开聊天美化（聊天室作用域）。
@@ -1046,7 +1123,24 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
     const msgId = row.dataset.msgId;
     const msg = messages.find((item) => item.id === msgId);
     if (!msg) return;
-
+    /* 对方发来、还没收的钱：点一下卡片就算收下。
+       只认 role === 'assistant' —— 自己发出去的那张，钱早扣了，
+       再点一下又入账一次，就凭空造钱了。 */
+    const pay = payInfoOf(msg);
+    if (pay && msg.role !== 'user' && pay.status === 'pending') {
+      void (async () => {
+        const nextExtra = withPayStatus(msg, 'received');
+        if (!nextExtra) return;
+        const updated: Message = { ...msg, extra: nextExtra };
+        await putMessage(updated);
+        const idx = messages.findIndex((item) => item.id === msg.id);
+        if (idx >= 0) messages[idx] = updated;
+        // 钱先到账再重画，重画后卡片状态字就是「已收款」
+        changeWalletBalance(pay.amount);
+        renderAllMessages(true);
+      })();
+      return;
+    }
     if (multiMode) {
       if (selectedIds.has(msg.id)) {
         selectedIds.delete(msg.id);

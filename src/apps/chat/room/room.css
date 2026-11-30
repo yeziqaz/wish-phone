@@ -1150,3 +1150,122 @@
   background: color-mix(in srgb, var(--ink) 8%, transparent);
   border-radius: var(--radius-md);
 }
+/* ==========================================================================
+   转账 / 红包
+   pay-panel 里的分段控件 + 气泡里的钱卡片
+   ========================================================================== */
+
+/* ---------- 面板：类型分段（转账 / 红包） ---------- */
+.pay-seg {
+  display: flex;
+  gap: 0;
+  padding: 3px;
+  background: var(--surface-2);
+  border-radius: var(--radius-md);
+}
+
+.pay-seg__item {
+  flex: 1;
+  min-height: 36px;
+  position: relative;
+  padding: 0 10px;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--ink-2);
+  background: transparent;
+  border: 0;
+  border-radius: calc(var(--radius-md) - 3px);
+  cursor: pointer;
+  transition: background var(--dur-fast, 120ms) ease, color var(--dur-fast, 120ms) ease;
+}
+
+/* 热区补到 44，但视觉上还是 36 —— 手指点得中，眼睛看着不胖 */
+.pay-seg__item::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+
+.pay-seg__item[aria-checked='true'] {
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+
+/* 面板里分组内的控件之间留点气，.field 自带下边距但不一定够 */
+.pay-panel .pay-seg + .field {
+  margin-top: var(--sp-3);
+}
+
+.pay-panel .chat-settings__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+/* ---------- 气泡：钱卡片 ---------- */
+.msg-pay {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 168px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  border: var(--border-w) solid color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.msg-pay__kind {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  color: var(--ink-3);
+}
+
+.msg-pay__amount {
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+  color: var(--ink);
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.msg-pay__note {
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  word-break: break-word;
+}
+
+.msg-pay__status {
+  margin-top: 2px;
+  padding-top: 6px;
+  border-top: var(--border-w) solid color-mix(in srgb, var(--accent) 12%, transparent);
+  font-size: var(--fs-caption);
+  color: var(--ink-3);
+}
+
+/* 红包用暖色，和转账区分开：一眼能看出不是同一件事 */
+.msg-pay--redpacket {
+  background: color-mix(in srgb, var(--warning) 10%, var(--surface));
+  border-color: color-mix(in srgb, var(--warning) 26%, transparent);
+}
+
+.msg-pay--redpacket .msg-pay__kind,
+.msg-pay--redpacket .msg-pay__amount {
+  color: color-mix(in srgb, var(--warning) 62%, var(--ink));
+}
+
+.msg-pay--redpacket .msg-pay__status {
+  border-top-color: color-mix(in srgb, var(--warning) 22%, transparent);
+}
+
+/* 已收 / 已退回：整体降一档，别抢注意力 */
+.msg-pay.is-done {
+  opacity: 0.72;
+}
+
+/* 可点的卡片给个手型，不然用户不知道能点 */
+.msg-pay.is-clickable {
+  cursor: pointer;
+}

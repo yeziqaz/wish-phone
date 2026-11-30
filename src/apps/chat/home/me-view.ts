@@ -7,12 +7,15 @@ import {
   setUserSignature,
   userAvatarKey,
   userSignatureText,
+  walletBalanceValue,
 } from '../../../core/prefs';
 import { avatarHTML } from '../../../ui/avatar';
 import { avatarDecorOf } from '../beauty/render';
 import { openBeautyPanel } from '../beauty/editor/panel';
 import { line } from '../../../ui/icons';
 import { pickPhoto } from '../../../ui/photo-crop';
+import { formatMoney } from '../money';
+import { openWalletPanel } from './wallet-panel';
 
 /* ==========================================================================
    「我」板块
@@ -60,6 +63,14 @@ export function meViewHTML(): string {
         <button class="me-row" type="button" id="me-beauty">
           <span class="me-row__label">聊天美化</span>
           <span class="me-row__value">头像挂件 · 气泡 · 背景 · 聊天APP</span>
+          <span class="me-row__chevron">${line('chevron', 16)}</span>
+        </button>
+      </section>
+
+      <section class="me-group">
+        <button class="me-row" type="button" id="me-wallet">
+          <span class="me-row__label">钱包</span>
+          <span class="me-row__value" id="me-row-wallet">${esc(formatMoney(walletBalanceValue()))}</span>
           <span class="me-row__chevron">${line('chevron', 16)}</span>
         </button>
       </section>
@@ -201,6 +212,13 @@ export function mountMeView(
 
     if (target.closest('#me-favorites')) {
       navigate('/chat/favorites');
+      return;
+    }
+
+    if (target.closest('#me-wallet')) {
+      void openWalletPanel().then((changed) => {
+        if (changed) onChange();
+      });
       return;
     }
 

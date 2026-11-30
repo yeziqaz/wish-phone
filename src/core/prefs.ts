@@ -28,6 +28,17 @@ export const USER_AVATAR_KEY = 'userAvatar';
 export const USER_SIGNATURE_KEY = 'userSignature';
 export const USER_AVATAR_FRAME_KEY = 'userAvatarFrame';
 
+/**
+ * 钱包余额 —— 转账、发红包要真的扣钱。
+ *
+ * 同样存 settings 表：只有一份、永远只有一份，不改 schema、不升 DB_VERSION。
+ * 单位是「元」，存 number，显示时再格式化成 ¥1000.00。
+ */
+export const WALLET_BALANCE_KEY = 'walletBalance';
+
+/** 第一次进 App 送的体验金 */
+export const WALLET_START_BALANCE = 1000;
+
 type Listener = () => void;
 
 const listeners = new Set<Listener>();
@@ -54,16 +65,21 @@ let userAvatar = '';
 let userSignature = '';
 let avatarFrameId = '';
 
+/** 钱包余额。null = 还没加载完 */
+let walletBalance: number | null = null;
+
 /** 启动时读一次。没存过就是开 —— 用户没表态时不该「悄悄关掉」 */
 export async function loadPrefs(): Promise<void> {
-  const [barValue, noteValue, nameValue, avatarValue, signatureValue, frameValue] = await Promise.all([
-    getSetting<boolean>(SHOW_STATUS_BAR_KEY),
-    getSetting<boolean>(SHOW_ACTION_NOTE_KEY),
-    getSetting<string>(USER_NAME_KEY),
-    getSetting<string>(USER_AVATAR_KEY),
-    getSetting<string>(USER_SIGNATURE_KEY),
-    getSetting<string>(USER_AVATAR_FRAME_KEY),
-  ]);
+  const [barValue, noteValue, nameValue, avatarValue, signatureValue, frameValue, balanceValue] =
+    await Promise.all([
+      getSetting<boolean>(SHOW_STATUS_BAR_KEY),
+      getSetting<boolean>(SHOW_ACTION_NOTE_KEY),
+      getSetting<string>(USER_NAME_KEY),
+      getSetting<string>(USER_AVATAR_KEY),
+      getSetting<string>(USER_SIGNATURE_KEY),
+      getSetting<string>(USER_AVATAR_FRAME_KEY),
+      getSetting<number>(WALLET_BALANCE_KEY),
+    ]);
   // 顶栏：没表态时开（没存过不该「悄悄关掉」）
   statusBar = barValue !== false;
   // 动作描写：没表态时关。这是附加功能，默认不打扰对话
@@ -72,6 +88,13 @@ export async function loadPrefs(): Promise<void> {
   userAvatar = typeof avatarValue === 'string' ? avatarValue : '';
   userSignature = typeof signatureValue === 'string' ? signatureValue : '';
   avatarFrameId = typeof frameValue === 'string' ? frameValue : '';
+  // 钱包：没存过就是首次启动，发体验金并落库（下次启动读到真实值）
+  if (typeof balanceValue === 'number' && Number.isFinite(balanceValue)) {
+    walletBalance = balanceValue;
+  } else {
+    walletBalance = WALLET_START_BALANCE;
+    void setSetting(WALLET_BALANCE_KEY, walletBalance);
+  }
   emit();
 }
 
@@ -148,4 +171,46 @@ export function setUserAvatarFrame(id: string): void {
   avatarFrameId = id;
   void setSetting(USER_AVATAR_FRAME_KEY, id);
   emit();
+}
+
+/* ---------- 钱包 ---------- */
+
+/**
+ * 余额（元）。还没加载完时按体验金算 —— 首屏闪一个 ¥0.00 会让人以为钱没了。
+ *
+ * 这里只做「取到两位小数的数字」，格式化交给 UI：
+ *   core/ 不该知道「¥」长什么样（铁律 1 的精神：不掺展示）。
+ */
+export function walletBalanceValue(): number {
+  const value = walletBalance;
+  if (typeof value !== 'number' || !Number.isFinite(value)) return WALLET_START_BALANCE;
+  return roundMoney(value);
+}
+
+/** 直接设余额（充值 / 重置用）。负数一律归零，不允许透支 */
+export function setWalletBalance(amount: number): void {
+  const next = roundMoney(Math.max(0, Number.isFinite(amount) ? amount : 0));
+  walletBalance = next;
+  void setSetting(WALLET_BALANCE_KEY, next);
+  emit();
+}
+
+/**
+ * 加减余额。转账 / 收红包都走这里。
+ *
+ * @returns 是否成功。钱不够时不改余额、返回 false —— 调用方据此提示用户
+ */
+export function changeWalletBalance(delta: number): boolean {
+  const current = walletBalanceValue();
+  const next = roundMoney(current + delta);
+  if (next < 0) return false;
+  walletBalance = next;
+  void setSetting(WALLET_BALANCE_KEY, next);
+  emit();
+  return true;
+}
+
+/** 金额一律两位小数，避免 0.1 + 0.2 = 0.30000000000000004 这种事 */
+function roundMoney(value: number): number {
+  return Math.round(value * 100) / 100;
 }

@@ -1289,3 +1289,57 @@
     transition: none;
   }
 }
+/* ==========================================================================
+   钱包面板
+
+   ⚠️ 这个面板和 me-prompt 一样挂在 document.body 上，在 .chatapp 之外，
+   拿不到 --beauty-app-* —— 所以一律用 --surface / --ink 这类基础变量。
+
+   视觉：余额用最大字号当主角，充值档位一排三格，其余照 .cs-group 的卡。
+   ========================================================================== */
+.wallet-balance {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wallet-balance__label {
+  font-size: var(--fs-caption);
+  color: var(--ink-3);
+}
+.wallet-balance__value {
+  font-size: var(--fs-display);
+  font-weight: var(--fw-semibold);
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  /* 金额是数字，等宽着排才不跳 */
+  font-variant-numeric: tabular-nums;
+}
+.wallet-balance__hint {
+  font-size: var(--fs-caption);
+  color: var(--ink-4);
+}
+.wallet-quick {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+.wallet-quick__item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  /* 44 触控下限 */
+  min-height: var(--tap-min, 44px);
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--ink);
+  background: var(--surface-2);
+  border: var(--border-w) solid var(--line);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.wallet-quick__item:active {
+  background: color-mix(in srgb, var(--ink) 8%, var(--surface-2));
+}
