@@ -1,4 +1,4 @@
-import { listProviders, listSites, listWorldbooks, stats } from '../core/db';
+import { listWorldbooks, stats } from '../core/db';
 import type { StorageStats } from '../core/db';
 import { formatBytes, must } from '../core/dom';
 import { setStatusBarVisible, statusBarVisible } from '../core/prefs';
@@ -24,14 +24,11 @@ function dataSummary(storage: StorageStats): string {
 }
 
 export async function mountSettings(root: HTMLElement): Promise<void> {
-  const [providers, storage, books, sites] = await Promise.all([
-    listProviders(),
+  const [storage, books] = await Promise.all([
     stats(),
     listWorldbooks(),
-    listSites(),
   ]);
   const barOn = statusBarVisible();
-  const configuredModules = new Set(providers.map((provider) => provider.kind ?? 'text')).size;
 
   const entryCount = books.reduce((total, book) => total + book.entries.length, 0);
   const loreSummary =
@@ -45,15 +42,6 @@ export async function mountSettings(root: HTMLElement): Promise<void> {
       </header>
 
       <div class="nav-group">
-
-        <button class="nav-item" type="button" data-go="/settings/api">
-          <span class="nav-item__icon">${line('provider')}</span>
-          <span class="nav-item__text">
-            <span class="nav-item__title">API 与模型</span>
-            <span class="nav-item__sub">${sites.length > 0 ? `${sites.length} 个站点` : configuredModules > 0 ? `${configuredModules} 个模块已配置` : '还没有配置'}</span>
-          </span>
-          <span class="nav-item__tail">${line('chevron', 18)}</span>
-        </button>
 
         <button class="nav-item" type="button" data-go="/settings/data">
           <span class="nav-item__icon">${line('data')}</span>

@@ -42,6 +42,8 @@ export const BACKUP_TABLES = [
   'assignments',
   'requestLogs',
   'moments',
+  'schemes',
+  'mcpServers',
 ] as const;
 
 export type BackupTable = (typeof BACKUP_TABLES)[number];
@@ -60,6 +62,8 @@ export const BACKUP_TABLE_LABEL: Record<BackupTable, string> = {
   assignments: '模型分配',
   requestLogs: '请求日志',
   moments: '朋友圈',
+  schemes: '方案',
+  mcpServers: 'MCP 服务',
 };
 
 export interface BackupFile {

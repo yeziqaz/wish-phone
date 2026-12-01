@@ -66,7 +66,7 @@ export async function mountSiteDetail(root: HTMLElement, siteId: string): Promis
     root.innerHTML = `
       <div class="page">
         <header class="topbar">
-          <button class="topbar__back jelly" type="button" data-go="/settings/api" aria-label="返回">${line('back', 22)}</button>
+          <button class="topbar__back jelly" type="button" data-go="/toolbox" aria-label="返回">${line('back', 22)}</button>
           <h1 class="topbar__title">站点</h1>
         </header>
         <div class="empty">
@@ -80,7 +80,7 @@ export async function mountSiteDetail(root: HTMLElement, siteId: string): Promis
   root.innerHTML = `
     <div class="api-detail">
       <header class="topbar">
-        <button class="topbar__back jelly" type="button" data-go="/settings/api" aria-label="返回">${line('back', 22)}</button>
+        <button class="topbar__back jelly" type="button" data-go="/toolbox" aria-label="返回">${line('back', 22)}</button>
         <h1 class="topbar__title">站点</h1>
       </header>
 
@@ -609,7 +609,7 @@ export async function mountSiteDetail(root: HTMLElement, siteId: string): Promis
         void (async () => {
           if (!site) return;
           await deleteSite(site.id);
-          location.hash = '/settings/api';
+          location.hash = '/toolbox';
         })();
       });
       area.querySelector('[data-remove-no]')?.addEventListener('click', () => {

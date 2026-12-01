@@ -6,13 +6,9 @@ import { HOME, navigate, route, startRouter } from './core/router';
 import { mountDesktop } from './shell/desktop';
 import { mountLockscreen } from './shell/lockscreen';
 import { mountStatusBar } from './shell/statusbar';
-import { mountProviderEdit } from './settings/providers/provider-edit';
-import { mountProviderList } from './settings/providers/provider-list';
-import { mountApiPage } from './settings/api/api-page';
-import { mountSiteDetail } from './settings/api/site-detail';
-import { mountRoleList, mountRoleDetail } from './settings/api/assign-roles';
-import { mountApiType } from './settings/providers/api-type';
-import type { ModelKind } from './core/types';
+import { mountApiPage } from './apps/toolbox/api-page';
+import { mountSiteDetail } from './apps/toolbox/site-detail';
+import { mountRoleList, mountRoleDetail } from './apps/toolbox/assign-roles';
 import { mountCharacterList } from './apps/character/character-list';
 import { mountCharacterEdit } from './apps/character/character-edit';
 import { mountDataStore } from './settings/data-store';
@@ -32,9 +28,6 @@ import { resetThemeColor } from './ui/theme-color';
    设置页现在是**目录式**的（见 AGENTS.md §3.7）：
      /settings                      目录
      /settings/data                 数据储存
-     /settings/providers            服务商列表
-     /settings/providers/new        新建
-     /settings/providers/:id        编辑
 
    ⚠️ 关于下面那些 `void mountXxx(app)`：
    路由（src/core/router.ts）支持页面返回一个「清理函数」，切走时自动执行。
@@ -88,23 +81,13 @@ route('/world/new', () => void mountWorldEdit(app, 'new'));
 route('/world/:id', ({ params }) => void mountWorldEdit(app, params.id ?? ''));
 route('/settings/lore', () => void mountLoreList(app));
 route('/settings/lore/:id', ({ params }) => mountLoreEdit(app, params.id ?? ''));
-// 新版「API 与模型」（设计文档 v1.1）。必须注册在老路由 /settings/api/:kind 之前
-route('/settings/api', ({ query }) => void mountApiPage(app, query.get('tab')));
-// 站点详情。带 /site/ 前缀，免得和老路由 /settings/api/:kind 撞上
-route('/settings/api/site/:id', ({ params }) => void mountSiteDetail(app, params.id ?? ''));
-// 角色模型设置：列表 + 单个角色。必须注册在 /settings/api 之后、:kind 之前
-route('/settings/api/roles', ({ query }) => {
+route('/toolbox', ({ query }) => void mountApiPage(app, query.get('tab')));
+route('/toolbox/site/:id', ({ params }) => void mountSiteDetail(app, params.id ?? ''));
+route('/toolbox/roles', ({ query }) => {
   const roleId = query.get('role');
   if (roleId) void mountRoleDetail(app, roleId);
   else void mountRoleList(app);
 });
-route('/settings/providers', () => void mountProviderList(app));
-route('/settings/api/:kind', ({ params }) => void mountApiType(app, params.kind ?? ''));
-// ⚠️ 'new' 必须注册在 ':id' 前面 —— 路由匹配按注册顺序走
-route('/settings/providers/new', ({ query }) =>
-  void mountProviderEdit(app, 'new', (query.get('kind') as ModelKind | null) ?? 'text'),
-);
-route('/settings/providers/:id', ({ params }) => void mountProviderEdit(app, params.id ?? ''));
 
 // 全局事件委托：绑在挂载点上，页面怎么换都不用重新绑
 app.addEventListener('click', (e) => {

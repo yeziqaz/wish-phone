@@ -134,6 +134,8 @@ export interface SiteModel {
   limits: Partial<SiteLimits> | null;
   /** 上下文长度，接口不返回就是 null */
   contextLength: number | null;
+  /** 是否支持工具调用（MCP / Function Calling），可选，向下兼容老数据 */
+  supportsTools?: boolean;
 }
 
 export interface SiteLink {
@@ -180,6 +182,8 @@ export interface Site {
   pinned?: boolean;
   /** 每日签到记录（可选，向下兼容老数据） */
   checkIn?: SiteCheckIn;
+  /** 每日调用上限（次数或消耗配额，可选，向下兼容老数据） */
+  dailyLimit?: number;
   createdAt: number;
   updatedAt: number;
 }
@@ -233,6 +237,35 @@ export interface RequestLog {
    * 文档 §13：备用模型切换要在日志里看得到。
    */
   switchedFrom?: string;
+}
+
+/** 批量运行方案（与 beauty/model.ts 的 BeautyScheme 不同，本接口用于多模型/多站点批量调用配置） */
+export interface Scheme {
+  id: string;
+  name: string;
+  /** 方案内包含的目标模型列表 */
+  targets: Target[];
+  /** 执行策略：并行或串行 */
+  mode: 'parallel' | 'serial';
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** MCP（Model Context Protocol）远程服务配置 */
+export interface McpServer {
+  id: string;
+  name: string;
+  transport: 'sse' | 'streamable-http';
+  url: string;
+  auth?: {
+    type: 'none' | 'bearer';
+    token?: string;
+  };
+  enabled: boolean;
+  /** 最近一次连接测试或拉取工具的结果 */
+  lastTest?: SiteTest | null;
+  createdAt: number;
+  updatedAt: number;
 }
 
 /** Assignment 的 id 规则，读写两边都走它，免得各拼各的 */

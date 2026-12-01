@@ -59,11 +59,12 @@ src/
 │  │  └─ beauty/           #     美化（完全独立，对 room 零依赖）
 │  │     ├─ model.ts  pendant.ts  css.ts  store.ts  render.ts
 │  │     └─ editor/        #     编辑器：panel + 各板块
-│  └─ character/           #   角色APP
+│  ├─ character/           #   角色APP
+│  └─ toolbox/             #   工具箱APP（站点、模型分配、用量、MCP）
 │
 ├─ settings/               # 全局设置：不属于任何 APP，属于手机本身
 │  ├─ settings.ts  data-store.ts
-│  └─ lore/  worlds/  providers/  api/
+│  └─ lore/  worlds/
 │
 └─ dev/                    # 开发工具（不进产物）
    └─ db-probe.ts
@@ -75,7 +76,7 @@ src/
 2. **`src/ai/client.ts` 是全项目唯一能发 HTTP 的地方。** 将来加代理、兼容模式、Keystore，只改这一个文件。任何在别处冒出来的 `fetch(` 都是违规。
 3. **APP 之间不许互相 import。** `apps/chat/` 不能引 `apps/character/`，反之亦然。
    共享的东西按用途下沉：纯数据/算法 → `core/`，界面原子 → `ui/`，
-   **跨 APP 的弹层**（如模型选择器）→ 目前暂放 `settings/api/`，是已知例外，见 §2.1。
+   **跨 APP 的弹层**（如模型选择器）→ 目前暂放 `apps/toolbox/`，是已知例外，见 §2.1。
 4. **美化必须独立。** `apps/chat/beauty/` 不许 import `apps/chat/home/` 或 `apps/chat/room/`
    的任何东西 —— 只能被它们引用，不能反向。
    理由：美化是「用户绝对自由修改」的部分，混进业务逻辑里就改不动了。
@@ -84,8 +85,7 @@ src/
 
 | 位置 | 例外 | 原因 |
 |---|---|---|
-| `apps/chat/room/room.ts` | import `settings/api/model-picker` | 模型选择器是跨 APP 的弹层，还没下沉到 `ui/`（它带 `api.css`，搬过去会违反「ui 不引 app 样式」） |
-| `settings/providers/` | 与 `settings/api/` 并存 | v1.1 新版与老版两套，**老的是过渡层**，待合并 |
+| `apps/chat/room/room.ts` | import `apps/toolbox/model-picker` | 模型选择器是跨 APP 的弹层，还没下沉到 `ui/`（它带 `api.css`，搬过去会违反「ui 不引 app 样式」） |
 
 ### 2.2 加一个新 APP 要做什么
 
@@ -146,7 +146,7 @@ src/
 | 设置首页目录 | `settings/settings.ts` |
 | 数据导出 / 导入 / 清空 | `settings/data-store.ts` |
 | 世界书 / 记忆条目 | `settings/worlds/`、`settings/lore/` |
-| 服务商、站点、模型分配 | `settings/providers/` + `settings/api/` |
+| 站点、模型分配、用量、MCP | `apps/toolbox/` |
 
 ### 地基（改这里影响全部）
 

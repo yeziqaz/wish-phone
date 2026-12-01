@@ -31,7 +31,7 @@ function makeTables(
 
 /** 造一份合法备份的原始对象，方便逐字段改坏 */
 function makeRaw(): Record<string, unknown> {
-  const file = buildBackup(makeTables({ characters: [{ id: 'a' }] }), 6, 1_700_000_000_000);
+  const file = buildBackup(makeTables({ characters: [{ id: 'a' }] }), 7, 1_700_000_000_000);
   return JSON.parse(JSON.stringify(file)) as Record<string, unknown>;
 }
 
@@ -39,7 +39,7 @@ function makeRaw(): Record<string, unknown> {
 /* 表清单                                                                    */
 /* -------------------------------------------------------------------------- */
 
-test('表清单恰好是数据库里的 12 张表', () => {
+test('表清单恰好是数据库里的 14 张表', () => {
   assert.deepStrictEqual([...BACKUP_TABLES], [
     'characters',
     'conversations',
@@ -53,13 +53,15 @@ test('表清单恰好是数据库里的 12 张表', () => {
     'assignments',
     'requestLogs',
     'moments',
+    'schemes',
+    'mcpServers',
   ]);
-  assert.strictEqual(new Set(BACKUP_TABLES).size, 12, '表清单里有重复项');
+  assert.strictEqual(new Set(BACKUP_TABLES).size, 14, '表清单里有重复项');
 });
 
 test('表清单顺序固定，导出顺序不随调用变化', () => {
   assert.strictEqual(BACKUP_TABLES[0], 'characters');
-  assert.strictEqual(BACKUP_TABLES[BACKUP_TABLES.length - 1], 'moments');
+  assert.strictEqual(BACKUP_TABLES[BACKUP_TABLES.length - 1], 'mcpServers');
 });
 
 /* -------------------------------------------------------------------------- */
@@ -67,10 +69,10 @@ test('表清单顺序固定，导出顺序不随调用变化', () => {
 /* -------------------------------------------------------------------------- */
 
 test('buildBackup 带上 app 和格式版本', () => {
-  const file = buildBackup(makeTables(), 6);
+  const file = buildBackup(makeTables(), 7);
   assert.strictEqual(file.app, BACKUP_APP);
   assert.strictEqual(file.format, BACKUP_FORMAT);
-  assert.strictEqual(file.dbVersion, 6);
+  assert.strictEqual(file.dbVersion, 7);
 });
 
 test('buildBackup 的 counts 是按实际条数现算的', () => {
@@ -80,17 +82,19 @@ test('buildBackup 的 counts 是按实际条数现算的', () => {
       conversations: [{ id: 'c1' }],
       messages: [{ id: 'm1' }, { id: 'm2' }],
     }),
-    6,
+    7,
   );
   assert.strictEqual(file.counts.characters, 3);
   assert.strictEqual(file.counts.conversations, 1);
   assert.strictEqual(file.counts.messages, 2);
   assert.strictEqual(file.counts.moments, 0);
-  assert.strictEqual(Object.keys(file.counts).length, 12);
+  assert.strictEqual(file.counts.schemes, 0);
+  assert.strictEqual(file.counts.mcpServers, 0);
+  assert.strictEqual(Object.keys(file.counts).length, 14);
 });
 
 test('buildBackup 的 exportedAt 用传入的时间', () => {
-  assert.strictEqual(buildBackup(makeTables(), 6, 12345).exportedAt, 12345);
+  assert.strictEqual(buildBackup(makeTables(), 7, 12345).exportedAt, 12345);
 });
 
 test('导出的整表数据原样保留，不做字段级处理', () => {
@@ -100,7 +104,7 @@ test('导出的整表数据原样保留，不做字段级处理', () => {
     raw: { spec: 'chara_card_v3', extensions: { deep: { unknown: true } } },
     someoneElsesField: '不能丢',
   };
-  const file = buildBackup(makeTables({ characters: [card] }), 6);
+  const file = buildBackup(makeTables({ characters: [card] }), 7);
   assert.deepStrictEqual(file.tables.characters[0], card);
 });
 
@@ -125,14 +129,14 @@ test('文件名用 24 小时制，下午说 15 点', () => {
 test('导出再导入能原样回来', () => {
   const before = buildBackup(
     makeTables({ characters: [{ id: 'a' }], messages: [{ id: 'm1' }, { id: 'm2' }] }),
-    6,
+    7,
     1_700_000_000_000,
   );
   const after = parseBackup(JSON.stringify(before));
 
   assert.strictEqual(after.app, BACKUP_APP);
   assert.strictEqual(after.format, BACKUP_FORMAT);
-  assert.strictEqual(after.dbVersion, 6);
+  assert.strictEqual(after.dbVersion, 7);
   assert.strictEqual(after.exportedAt, 1_700_000_000_000);
   assert.deepStrictEqual(after.tables, before.tables);
   assert.deepStrictEqual(after.counts, before.counts);
@@ -159,7 +163,7 @@ test('多出来的未知表不报错，也不会混进 tables', () => {
   const raw = makeRaw();
   (raw.tables as Record<string, unknown>).somethingNew = [{ id: 'z' }];
   const file = parseBackup(JSON.stringify(raw));
-  assert.strictEqual(Object.keys(file.tables).length, 12);
+  assert.strictEqual(Object.keys(file.tables).length, 14);
   assert.ok(!('somethingNew' in file.tables));
 });
 
@@ -220,12 +224,12 @@ test('某张表不是列表时被拦住，并说清是哪张表', () => {
 test('缺表时被拦住，并把缺的表名用中文列出来', () => {
   const raw = makeRaw();
   const tables = raw.tables as Record<string, unknown>;
-  delete tables.moments;
+  delete tables.schemes;
   delete tables.worldbooks;
   assert.throws(() => parseBackup(JSON.stringify(raw)), (err: unknown) => {
     const message = (err as Error).message;
     assert.match(message, /缺少这些数据/);
-    assert.match(message, /朋友圈/);
+    assert.match(message, /方案/);
     assert.match(message, /世界书/);
     assert.match(message, /已停止导入/);
     return true;
@@ -233,8 +237,8 @@ test('缺表时被拦住，并把缺的表名用中文列出来', () => {
 });
 
 test('空备份（每张表都是空列表）是合法的', () => {
-  const file = parseBackup(JSON.stringify(buildBackup(makeTables(), 6)));
-  assert.strictEqual(Object.keys(file.tables).length, 12);
+  const file = parseBackup(JSON.stringify(buildBackup(makeTables(), 7)));
+  assert.strictEqual(Object.keys(file.tables).length, 14);
   assert.strictEqual(backupSummary(file), '这份备份是空的');
 });
 
@@ -249,16 +253,16 @@ test('摘要只列有内容的表，按固定顺序', () => {
       characters: [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
       conversations: [{ id: 'c' }],
     }),
-    6,
+    7,
   );
   assert.strictEqual(backupSummary(file), '角色 3 · 会话 1 · 消息 2');
 });
 
 test('摘要里一张有内容的表都没有时给一句人话', () => {
-  assert.strictEqual(backupSummary(buildBackup(makeTables(), 6)), '这份备份是空的');
+  assert.strictEqual(backupSummary(buildBackup(makeTables(), 7)), '这份备份是空的');
 });
 
 test('摘要不含条数为 0 的表', () => {
-  const file = buildBackup(makeTables({ providers: [{ id: 'p' }] }), 6);
+  const file = buildBackup(makeTables({ providers: [{ id: 'p' }] }), 7);
   assert.strictEqual(backupSummary(file), '服务商 1');
 });

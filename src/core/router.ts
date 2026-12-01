@@ -6,14 +6,14 @@
  *   2. Capacitor 在 WebView 117+ 上自定义 scheme 改不了 URL 路径，
  *      官方明确建议用 hash 策略（见 docs/research/技术调研报告.md）
  *
- * 支持动态段，为了设置页的分级子页面：
- *   route('/settings/providers/:id', ({ params }) => { ... params.id ... })
- *   匹配按**注册顺序**，所以 /settings/providers/new 要注册在 /:id 前面。
+ * 支持动态段，为了分级子页面：
+ *   route('/toolbox/site/:id', ({ params }) => { ... params.id ... })
+ *   匹配按**注册顺序**，所以 /toolbox/site/new 要注册在 /:id 前面。
  *
  * 页面可以返回一个「清理函数」，切走时自动执行。
  */
 export interface RouteContext {
-  /** 路径里的动态段，如 /settings/providers/:id → { id: 'xxx' } */
+  /** 路径里的动态段，如 /toolbox/site/:id → { id: 'xxx' } */
   params: Record<string, string>;
   /** ? 后面的查询参数 */
   query: URLSearchParams;

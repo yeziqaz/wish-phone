@@ -33,6 +33,7 @@
 }
 
 .dbg__close {
+  position: relative;
   width: 28px;
   height: 28px;
   display: grid;
@@ -45,6 +46,12 @@
   cursor: pointer;
 }
 
+.dbg__close::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+
 .dbg__row {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -52,7 +59,7 @@
 }
 
 .dbg__btn {
-  min-height: 36px;
+  min-height: var(--tap-min);
   padding: 0 var(--sp-2);
   font-size: var(--fs-caption);
 }

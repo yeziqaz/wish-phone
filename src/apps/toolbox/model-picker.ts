@@ -119,7 +119,7 @@ export function openModelPicker(
         }
         if (target.closest('[data-manage]')) {
           finish(null);
-          location.hash = '/settings/api';
+          location.hash = '/toolbox';
           return;
         }
 

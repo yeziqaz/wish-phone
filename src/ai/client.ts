@@ -10,10 +10,9 @@
  *   - credentials: 'omit' —— 不带 cookie，不暴露来源
  *   - Key 只放 Authorization 头，不进 URL、不进 body、不进日志
  *
- * 流式（SSE）在 v1 里不做。原因见 docs/research/技术调研报告.md：
- *   Capacitor WebView 的 fetch 仍然受 CORS 限制；
- *   只有 CapacitorHttp 能绕 CORS，但那会丢掉流式、AbortController 和超时。
- *   所以流式留到有方案时再做，v1 是「非流式 + 本地打字机」。
+ * 流式（SSE）：聊天正文在 v1 里仍走「非流式 + 本地打字机」（原因见 docs/research/技术调研报告.md：
+ *   CapacitorHttp 绕 CORS 会丢掉流式与 AbortController）；
+ *   MCP 远程服务的 SSE / Streamable HTTP 读流出口在本文件统一提供。
  */
 import type { ApiConfig, ChatMessage, CompletionResult, ModelInfo } from './types';
 import { ApiError, classify, describeResponse, describeFailure } from './errors';
@@ -322,4 +321,165 @@ export async function synthesizeSpeech(
   });
 
   return response.blob();
+}
+
+/* ==========================================================================
+   MCP 远程服务读流出口（SSE / Streamable HTTP）
+   --------------------------------------------------------------------------
+   全项目第三处且最后一类 fetch 出口，依然守住三条铁律：
+     - credentials: 'omit'
+     - Key 仅通过 authHeader 进 Authorization 头
+     - 错误走 describeResponse / describeFailure 翻译成人话
+   ========================================================================== */
+
+export interface McpStreamEvent {
+  event: string;
+  data: string;
+  id?: string;
+}
+
+export interface McpRequestOptions {
+  url: string;
+  method?: 'GET' | 'POST';
+  body?: unknown;
+  apiKey?: string;
+  headers?: Record<string, string>;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+  /** 每解析出一个 SSE 事件就回调；返回 false 可提前停止读流 */
+  onEvent?: (ev: McpStreamEvent) => boolean | void;
+}
+
+export interface McpStreamResult {
+  contentType: string;
+  json?: unknown;
+  events: McpStreamEvent[];
+}
+
+function parseSseBlock(block: string): McpStreamEvent | null {
+  const lines = block.split(/\r?\n/);
+  let event = 'message';
+  const dataLines: string[] = [];
+  let id: string | undefined;
+
+  for (const rawLine of lines) {
+    if (!rawLine || rawLine.startsWith(':')) continue;
+    const colon = rawLine.indexOf(':');
+    const field = colon === -1 ? rawLine : rawLine.slice(0, colon);
+    let value = colon === -1 ? '' : rawLine.slice(colon + 1);
+    if (value.startsWith(' ')) value = value.slice(1);
+
+    if (field === 'event') event = value || 'message';
+    else if (field === 'data') dataLines.push(value);
+    else if (field === 'id') id = value;
+  }
+
+  if (dataLines.length === 0 && event === 'message' && id === undefined) return null;
+  return {
+    event,
+    data: dataLines.join('\n'),
+    ...(id !== undefined ? { id } : {}),
+  };
+}
+
+export async function mcpStream(options: McpRequestOptions): Promise<McpStreamResult> {
+  const controller = new AbortController();
+  const timeoutMs = options.timeoutMs ?? 15_000;
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  const onAbort = () => controller.abort();
+  if (options.signal) {
+    if (options.signal.aborted) controller.abort();
+    else options.signal.addEventListener('abort', onAbort, { once: true });
+  }
+
+  const headers: Record<string, string> = {
+    Accept: 'application/json, text/event-stream',
+    ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+    ...authHeader((options.apiKey ?? '').trim()),
+    ...options.headers,
+  };
+
+  try {
+    const response = await fetch(options.url, {
+      method: options.method ?? 'POST',
+      headers,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      credentials: 'omit',
+      signal: controller.signal,
+    });
+
+    const error = await describeResponse(response.clone());
+    if (error) throw error;
+
+    const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
+    const events: McpStreamEvent[] = [];
+
+    if (contentType.includes('text/event-stream') && response.body) {
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let stopped = false;
+
+      try {
+        while (!stopped) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+
+          const parts = buffer.split(/\r?\n\r?\n/);
+          buffer = parts.pop() ?? '';
+          for (const part of parts) {
+            const ev = parseSseBlock(part);
+            if (!ev) continue;
+            events.push(ev);
+            if (options.onEvent?.(ev) === false) {
+              stopped = true;
+              break;
+            }
+          }
+        }
+        if (!stopped && buffer.trim()) {
+          const tail = parseSseBlock(buffer);
+          if (tail) {
+            events.push(tail);
+            options.onEvent?.(tail);
+          }
+        }
+      } finally {
+        await reader.cancel().catch(() => {});
+      }
+
+      return { contentType, events };
+    }
+
+    const text = await response.text();
+    if (!text.trim()) return { contentType, events };
+    const json: unknown = JSON.parse(text);
+    return { contentType, json, events };
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    if (error instanceof Error && error.name === 'AbortError') {
+      if (timedOut) {
+        throw classify('network', {
+          raw: `MCP 请求超时（${Math.round(timeoutMs / 1000)} 秒内没有收到响应）`,
+          detail: '连接 MCP 服务超时了。',
+          hint: '检查服务地址是否可达，或服务是否支持浏览器跨域访问。',
+        });
+      }
+      throw classify('network', {
+        raw: 'MCP 请求已取消',
+        detail: '已停止连接 MCP 服务。',
+        hint: '如需重试请再次点击测试。',
+      });
+    }
+    throw await describeFailure(error);
+  } finally {
+    clearTimeout(timer);
+    options.signal?.removeEventListener('abort', onAbort);
+  }
 }

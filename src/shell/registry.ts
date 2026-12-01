@@ -21,6 +21,7 @@
    ========================================================================== */
 
 import type { IconName } from '../ui/icons';
+import { appPlaceOverride } from '../core/prefs';
 
 export interface AppDef {
   /** 唯一 id，也用作 data 属性 */
@@ -41,16 +42,17 @@ export interface AppDef {
 export const APPS: AppDef[] = [
   { id: 'chat', label: '聊天', icon: 'chat', route: '/chat', place: 'grid' },
   { id: 'character', label: '角色', icon: 'character', route: '/character', place: 'grid' },
+  { id: 'toolbox', label: '工具箱', icon: 'toolbox', route: '/toolbox', place: 'grid' },
   { id: 'help', label: '帮助', icon: 'help', route: '/help', place: 'grid' },
   { id: 'settings', label: '设置', icon: 'settings', route: '/settings', place: 'dock' },
 ];
 
 /** 摆在网格里的 */
 export function gridApps(): AppDef[] {
-  return APPS.filter((app) => app.place === 'grid');
+  return APPS.filter((app) => (appPlaceOverride(app.id) ?? app.place) === 'grid');
 }
 
 /** 摆在 Dock 里的 */
 export function dockApps(): AppDef[] {
-  return APPS.filter((app) => app.place === 'dock');
+  return APPS.filter((app) => (appPlaceOverride(app.id) ?? app.place) === 'dock');
 }

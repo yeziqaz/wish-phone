@@ -49,6 +49,10 @@ export const WALLET_BALANCE_KEY = 'walletBalance';
 /** 第一次进 App 送的体验金 */
 export const WALLET_START_BALANCE = 1000;
 
+/** 桌面 APP 位置覆盖（id -> 'grid' | 'dock'），空对象表示全部按 registry 默认位置 */
+export const DESKTOP_PLACEMENT_KEY = 'desktopPlacementMap';
+export type AppPlace = 'grid' | 'dock';
+
 type Listener = () => void;
 
 const listeners = new Set<Listener>();
@@ -79,6 +83,7 @@ let avatarFrameId = '';
 
 /** 钱包余额。null = 还没加载完 */
 let walletBalance: number | null = null;
+let desktopPlacement: Record<string, AppPlace> = {};
 
 /** 启动时读一次。没存过就是开 —— 用户没表态时不该「悄悄关掉」 */
 export async function loadPrefs(): Promise<void> {
@@ -91,6 +96,7 @@ export async function loadPrefs(): Promise<void> {
     frameValue,
     balanceValue,
     modeValue,
+    placementValue,
   ] = await Promise.all([
     getSetting<boolean>(SHOW_STATUS_BAR_KEY),
     getSetting<boolean>(SHOW_ACTION_NOTE_KEY),
@@ -100,6 +106,7 @@ export async function loadPrefs(): Promise<void> {
     getSetting<string>(USER_AVATAR_FRAME_KEY),
     getSetting<number>(WALLET_BALANCE_KEY),
     getSetting<string>(SEND_MODE_KEY),
+    getSetting<string>(DESKTOP_PLACEMENT_KEY),
   ]);
   // 顶栏：没表态时开（没存过不该「悄悄关掉」）
   statusBar = barValue !== false;
@@ -118,6 +125,7 @@ export async function loadPrefs(): Promise<void> {
     walletBalance = WALLET_START_BALANCE;
     void setSetting(WALLET_BALANCE_KEY, walletBalance);
   }
+  desktopPlacement = parsePlacementMap(placementValue);
   emit();
 }
 
@@ -254,4 +262,35 @@ export function changeWalletBalance(delta: number): boolean {
 /** 金额一律两位小数，避免 0.1 + 0.2 = 0.30000000000000004 这种事 */
 function roundMoney(value: number): number {
   return Math.round(value * 100) / 100;
+}
+
+/* ---------- 桌面 APP 位置覆盖 ---------- */
+
+function parsePlacementMap(raw: unknown): Record<string, AppPlace> {
+  if (typeof raw !== 'string' || !raw.trim()) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const result: Record<string, AppPlace> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (v === 'grid' || v === 'dock') result[k] = v;
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+export function appPlaceOverride(appId: string): AppPlace | undefined {
+  return desktopPlacement[appId];
+}
+
+export function setAppPlace(appId: string, place: AppPlace | null): void {
+  if (place === null) {
+    delete desktopPlacement[appId];
+  } else {
+    desktopPlacement[appId] = place;
+  }
+  void setSetting(DESKTOP_PLACEMENT_KEY, JSON.stringify(desktopPlacement));
+  emit();
 }

@@ -34,7 +34,7 @@ export async function mountRoleList(root: HTMLElement): Promise<void> {
   root.innerHTML = `
     <div class="api-detail">
       <header class="topbar">
-        <button class="topbar__back jelly" type="button" data-go="/settings/api" aria-label="返回">${line('back', 22)}</button>
+        <button class="topbar__back jelly" type="button" data-go="/toolbox" aria-label="返回">${line('back', 22)}</button>
         <h1 class="topbar__title">角色模型设置</h1>
       </header>
 
@@ -75,7 +75,7 @@ export async function mountRoleList(root: HTMLElement): Promise<void> {
     const roleButton = target.closest<HTMLElement>('[data-role]');
     if (roleButton) {
       const id = roleButton.dataset.role;
-      if (id) location.hash = `/settings/api/roles?role=${encodeURIComponent(id)}`;
+      if (id) location.hash = `/toolbox/roles?role=${encodeURIComponent(id)}`;
       return;
     }
 
@@ -138,7 +138,7 @@ async function openCharacterPicker(
     const pick = target.closest<HTMLElement>('[data-pick]');
     if (pick?.dataset.pick) {
       overlay.remove();
-      location.hash = `/settings/api/roles?role=${encodeURIComponent(pick.dataset.pick)}`;
+      location.hash = `/toolbox/roles?role=${encodeURIComponent(pick.dataset.pick)}`;
     }
   });
 
@@ -178,7 +178,7 @@ export async function mountRoleDetail(root: HTMLElement, roleId: string): Promis
     root.innerHTML = `
       <div class="page">
         <header class="topbar">
-          <button class="topbar__back jelly" type="button" data-go="/settings/api/roles" aria-label="返回">${line('back', 22)}</button>
+          <button class="topbar__back jelly" type="button" data-go="/toolbox/roles" aria-label="返回">${line('back', 22)}</button>
           <h1 class="topbar__title">角色</h1>
         </header>
         <div class="empty">
@@ -213,7 +213,7 @@ export async function mountRoleDetail(root: HTMLElement, roleId: string): Promis
   root.innerHTML = `
     <div class="api-detail">
       <header class="topbar">
-        <button class="topbar__back jelly" type="button" data-go="/settings/api/roles" aria-label="返回">${line('back', 22)}</button>
+        <button class="topbar__back jelly" type="button" data-go="/toolbox/roles" aria-label="返回">${line('back', 22)}</button>
         <h1 class="topbar__title">${esc(character.name || '角色')}</h1>
       </header>
 

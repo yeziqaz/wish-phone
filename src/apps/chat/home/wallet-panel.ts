@@ -75,7 +75,7 @@ export function openWalletPanel(): Promise<boolean> {
           </section>
         </div>
         <footer class="chat-settings__foot">
-          <button class="btn btn--primary jelly" type="button" data-cancel>好了</button>
+          <button class="btn jelly" type="button" data-cancel>好了</button>
         </footer>
       </div>`;
 

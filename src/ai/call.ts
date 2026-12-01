@@ -1,4 +1,13 @@
-import type { Assignment, Capability, RequestLog, Site, SiteLimits, SiteModel, Target } from '../core/api-types';
+import type {
+  Assignment,
+  Capability,
+  RequestLog,
+  Scheme,
+  Site,
+  SiteLimits,
+  SiteModel,
+  Target,
+} from '../core/api-types';
 import {
   assignmentId,
   CAPABILITY_LABEL,
@@ -9,12 +18,14 @@ import {
   deleteSite,
   getSite,
   listAssignments,
+  listLogs,
   listSites,
   newId,
   putAssignment,
   putLog,
   putSite,
 } from '../core/db';
+import { dayStart } from '../core/log-stats';
 import { ApiError, toApiError } from './errors';
 import { chat as rawChat, generateImage as rawGenerateImage, synthesizeSpeech as rawSpeech } from './client';
 import type { ChatMessage } from './types';
@@ -402,6 +413,86 @@ export interface TextResult {
   usedFallback: boolean;
 }
 
+export function countTodayBySite(logs: RequestLog[], now = Date.now()): Map<string, number> {
+  const since = dayStart(now);
+  const counts = new Map<string, number>();
+  for (const log of logs) {
+    if (log.time >= since) {
+      counts.set(log.siteId, (counts.get(log.siteId) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
+
+export function isWithinDailyLimit(site: Site, todayCount: number): boolean {
+  if (!site.dailyLimit || site.dailyLimit <= 0) return true;
+  return todayCount < site.dailyLimit;
+}
+
+export interface TextCandidate {
+  site: Site;
+  model: SiteModel;
+  isFallback: boolean;
+}
+
+/**
+ * 构造文本调用候选池：
+ *   1. 主模型（若未超每日上限）
+ *   2. 消耗模式溢出池：其他启用且未超每日上限的站点（优先同模型 ID，主站点超限时放宽到任意启用文本模型）
+ *   3. 备用模型（若未超每日上限）
+ *   4. 若所有候选都已达每日上限，保留原始主/备序列兜底，避免直接无路可走
+ */
+export function buildTextCandidates(
+  profile: Profile,
+  allSites: Site[],
+  todayCounts: Map<string, number>,
+): TextCandidate[] {
+  const base: TextCandidate[] = [
+    { site: profile.site, model: profile.model, isFallback: false },
+  ];
+  if (profile.fallback) {
+    base.push({ ...profile.fallback, isFallback: true });
+  }
+
+  const primaryOk = isWithinDailyLimit(profile.site, todayCounts.get(profile.site.id) ?? 0);
+  const extras: TextCandidate[] = [];
+  const seen = new Set<string>([`${profile.site.id}::${profile.model.id}`]);
+  if (profile.fallback) {
+    seen.add(`${profile.fallback.site.id}::${profile.fallback.model.id}`);
+  }
+
+  for (const site of allSites) {
+    if (site.id === profile.site.id) continue;
+    if (!isWithinDailyLimit(site, todayCounts.get(site.id) ?? 0)) continue;
+    if (!site.keys.some((k) => k.enabled && !k.abnormal)) continue;
+
+    const exact = site.models.find(
+      (m) => m.enabled && m.id === profile.model.id && m.kinds.includes('text'),
+    );
+    const chosen =
+      exact ??
+      (!primaryOk
+        ? site.models.find((m) => m.enabled && m.isPrimary && m.kinds.includes('text')) ??
+          site.models.find((m) => m.enabled && m.kinds.includes('text'))
+        : undefined);
+    if (!chosen) continue;
+
+    const key = `${site.id}::${chosen.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    extras.push({ site, model: chosen, isFallback: true });
+  }
+
+  const pool: TextCandidate[] = [];
+  if (primaryOk) pool.push(base[0]!);
+  pool.push(...extras);
+  if (profile.fallback && isWithinDailyLimit(profile.fallback.site, todayCounts.get(profile.fallback.site.id) ?? 0)) {
+    pool.push({ ...profile.fallback, isFallback: true });
+  }
+
+  return pool.length > 0 ? pool : base;
+}
+
 /**
  * 生成文本。这是聊天页唯一应该调的函数。
  *
@@ -412,41 +503,36 @@ export async function callText(
   context: CallContext = {},
 ): Promise<TextResult> {
   const profile = await getProfile('text', context);
+  const [allSites, recentLogs] = await Promise.all([listSites(), listLogs(500)]);
+  const todayCounts = countTodayBySite(recentLogs);
 
-  // 候选序列：主模型 → 备用模型（文档 §10.1 第 6 步）
-  const candidates: Array<{ site: Site; model: SiteModel; isFallback: boolean }> = [
-    { site: profile.site, model: profile.model, isFallback: false },
-  ];
-  if (profile.fallback) {
-    candidates.push({ ...profile.fallback, isFallback: true });
-  }
+  // 候选序列：主模型 → 消耗模式溢出站点 → 备用模型（文档 §10.1 第 6 步）
+  const candidates = buildTextCandidates(profile, allSites, todayCounts);
 
   let attempts = 0;
   let lastError: unknown = null;
   let failedFrom: string | null = null;
 
-  for (const candidate of candidates) {
+  for (let i = 0; i < candidates.length; i += 1) {
+    const candidate = candidates[i]!;
     const effective = strictLimits(candidate.site, candidate.model);
     const tries = 1 + Math.max(0, effective.retry);
 
-    // 切到备用模型那一刻，把主模型的失败记进日志（文档 §13 验收：日志里能看到切换）
-    if (candidate.isFallback && lastError instanceof ApiError) {
-      // candidates[0] 一定存在（主候选永远排第一），这里只是绕过 TS 的无下标访问
-      const primarySite = candidates[0]?.site;
-      const primaryModel = candidates[0]?.model;
-      if (primarySite && primaryModel) {
-        await writeLog({
-          siteId: primarySite.id,
-          modelId: primaryModel.id,
-          kind: 'text',
-          scope: { appId: context.appId ?? '', roleId: context.roleId ?? '' },
-          inputTokens: null,
-          outputTokens: null,
-          durationMs: 0,
-          status: 'error',
-          errorMessage: lastError.info.detail,
-        });
-      }
+    // 切到下一个候选那一刻，把前一个候选的失败记进日志（文档 §13 验收：日志里能看到切换）
+    if (i > 0 && lastError instanceof ApiError) {
+      const prev = candidates[i - 1]!;
+      failedFrom = prev.model.id;
+      await writeLog({
+        siteId: prev.site.id,
+        modelId: prev.model.id,
+        kind: 'text',
+        scope: { appId: context.appId ?? '', roleId: context.roleId ?? '' },
+        inputTokens: null,
+        outputTokens: null,
+        durationMs: 0,
+        status: 'error',
+        errorMessage: lastError.info.detail,
+      });
     }
 
     for (let round = 0; round < tries; round += 1) {
@@ -895,4 +981,147 @@ export async function callSpeech(
     });
     throw finalError;
   }
+}
+
+/* ==========================================================================
+   6. 批量运行调度器（Scheme）
+   ========================================================================== */
+
+export interface BatchTargetResult {
+  target: Target;
+  ok: boolean;
+  result?: TextResult;
+  error?: string;
+}
+
+export interface BatchRunResult {
+  schemeId: string;
+  mode: Scheme['mode'];
+  results: BatchTargetResult[];
+}
+
+async function runSingleTarget(
+  target: Target,
+  request: TextRequest,
+  context: CallContext,
+): Promise<BatchTargetResult> {
+  const site = await getSite(target.siteId);
+  const model = site?.models.find((m) => m.id === target.modelId);
+  if (!site || !model) {
+    return {
+      target,
+      ok: false,
+      error: `目标站点或模型不存在（${target.modelId}）`,
+    };
+  }
+
+  const key = pickSiteKey(site);
+  if (!key) {
+    return {
+      target,
+      ok: false,
+      error: `「${site.name}」没有可用的 Key`,
+    };
+  }
+
+  const effective = strictLimits(site, model);
+  const tries = 1 + Math.max(0, effective.retry);
+  let lastError: unknown = null;
+
+  for (let round = 0; round < tries; round += 1) {
+    const release = await acquire(site, model);
+    const started = Date.now();
+    let released = false;
+    const free = (): void => {
+      if (released) return;
+      released = true;
+      release();
+    };
+
+    try {
+      const result = await rawChat(request.messages, {
+        baseUrl: site.url,
+        apiKey: key.value,
+        model: model.id,
+        temperature: request.temperature ?? 0.8,
+      });
+      free();
+      await noteKeyResult(site, key.id, true);
+      await writeLog({
+        siteId: site.id,
+        modelId: model.id,
+        kind: 'text',
+        scope: { appId: context.appId ?? '', roleId: context.roleId ?? '' },
+        inputTokens: result.usage.promptTokens || null,
+        outputTokens: result.usage.completionTokens || null,
+        durationMs: Date.now() - started,
+        status: 'success',
+        errorMessage: '',
+      });
+      return {
+        target,
+        ok: true,
+        result: {
+          text: result.text,
+          model: result.model,
+          usage: {
+            inputTokens: result.usage.promptTokens || null,
+            outputTokens: result.usage.completionTokens || null,
+          },
+          attempts: round + 1,
+          usedFallback: false,
+        },
+      };
+    } catch (error) {
+      free();
+      lastError = error;
+      if (isKeyFault(error)) await noteKeyResult(site, key.id, false);
+      const retryable =
+        error instanceof ApiError &&
+        (error.info.kind === 'network' ||
+          error.info.kind === 'server' ||
+          error.info.kind === 'rate' ||
+          error.info.kind === 'offline' ||
+          error.info.kind === 'cors');
+      if (!retryable) break;
+      if (round + 1 < tries) await sleep(400 * (round + 1));
+    } finally {
+      free();
+    }
+  }
+
+  const apiErr = lastError instanceof SetupError ? lastError : toApiError(lastError);
+  const message = apiErr instanceof ApiError ? apiErr.info.detail : apiErr.message;
+  await writeLog({
+    siteId: site.id,
+    modelId: model.id,
+    kind: 'text',
+    scope: { appId: context.appId ?? '', roleId: context.roleId ?? '' },
+    inputTokens: null,
+    outputTokens: null,
+    durationMs: 0,
+    status: 'error',
+    errorMessage: message,
+  });
+  return { target, ok: false, error: message };
+}
+
+/** 按方案配置并行或串行执行多个目标模型 */
+export async function runScheme(
+  scheme: Scheme,
+  request: TextRequest,
+  context: CallContext = {},
+): Promise<BatchRunResult> {
+  if (scheme.mode === 'parallel') {
+    const results = await Promise.all(
+      scheme.targets.map((target) => runSingleTarget(target, request, context)),
+    );
+    return { schemeId: scheme.id, mode: scheme.mode, results };
+  }
+
+  const results: BatchTargetResult[] = [];
+  for (const target of scheme.targets) {
+    results.push(await runSingleTarget(target, request, context));
+  }
+  return { schemeId: scheme.id, mode: scheme.mode, results };
 }

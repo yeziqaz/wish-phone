@@ -17,11 +17,12 @@ import { line } from '../../ui/icons';
 import { kindsText, openSiteEditor } from './site-editor';
 import { mountAssignView } from './assign-global';
 import { mountUsageView } from './assign-usage';
+import { mountMcpView } from './tab-mcp';
 
 /* ==========================================================================
    API 与模型（设计文档 v1.1 §3 页面树 / §4 站点 Tab）
 
-   三个 Tab 同页切换，不跳路由 —— 切 Tab 不该动浏览器历史。
+   四个 Tab 同页切换，不跳路由 —— 切 Tab 不该动浏览器历史。
    站点 Tab 整合高频运维操作：
    · 顶部 3 格健康看板（总站点 / 正常 / 异常·未测），点击联动筛选
    · 搜索框 + 类型胶囊复合过滤（只重绘列表区，不碰输入框焦点与软键盘）
@@ -29,12 +30,13 @@ import { mountUsageView } from './assign-usage';
    · 极简站点卡片：右上角收拢外链 / 按需打卡 / 置顶，轻提示走悬浮 Toast
    ========================================================================== */
 
-export type ApiTab = 'sites' | 'assign' | 'usage';
+export type ApiTab = 'sites' | 'assign' | 'usage' | 'mcp';
 
 const TAB_LABEL: Record<ApiTab, string> = {
   sites: '站点',
   assign: '分配',
   usage: '用量',
+  mcp: 'MCP',
 };
 
 const TYPE_PILLS: Array<{ value: TypeFilter; label: string }> = [
@@ -45,7 +47,9 @@ const TYPE_PILLS: Array<{ value: TypeFilter; label: string }> = [
 ];
 
 function normalizeTab(value: string | null | undefined): ApiTab {
-  return value === 'assign' || value === 'usage' || value === 'sites' ? value : 'sites';
+  return value === 'assign' || value === 'usage' || value === 'mcp' || value === 'sites'
+    ? value
+    : 'sites';
 }
 
 export async function mountApiPage(
@@ -67,8 +71,8 @@ export async function mountApiPage(
   root.innerHTML = `
     <div class="api-page">
       <header class="topbar">
-        <button class="topbar__back jelly" type="button" data-go="/settings" aria-label="返回">${line('back', 22)}</button>
-        <h1 class="topbar__title">API 与模型</h1>
+        <button class="topbar__back jelly" type="button" data-go="/desktop" aria-label="返回">${line('back', 22)}</button>
+        <h1 class="topbar__title">工具箱</h1>
         <button class="topbar__action jelly" type="button" id="api-add" aria-label="手动添加站点">${line('plus', 22)}</button>
       </header>
 
@@ -443,7 +447,7 @@ export async function mountApiPage(
       // 7. 点击站点主体 → 站点详情页
       const card = target.closest<HTMLElement>('[data-site]');
       const id = card?.dataset.site;
-      if (id) location.hash = `/settings/api/site/${id}`;
+      if (id) location.hash = `/toolbox/site/${id}`;
     });
   }
 
@@ -502,7 +506,8 @@ export async function mountApiPage(
     unbindAll(body);
     if (tab === 'sites') renderSitesShell();
     else if (tab === 'assign') void mountAssignView(body, () => render());
-    else void mountUsageView(body);
+    else if (tab === 'usage') void mountUsageView(body);
+    else void mountMcpView(body);
   }
 
   async function refresh(note?: string): Promise<void> {

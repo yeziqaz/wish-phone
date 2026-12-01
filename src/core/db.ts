@@ -24,13 +24,13 @@ import type {
   World,
   Worldbook,
 } from './types';
-import type { Assignment, RequestLog, Site } from './api-types';
+import type { Assignment, McpServer, RequestLog, Scheme, Site } from './api-types';
 import { LOG_RETENTION_DAYS } from './api-types';
 import { BACKUP_TABLES, buildBackup } from './backup';
 import type { BackupFile, BackupTable } from './backup';
 
 const DB_NAME = 'wish-phone';
-const DB_VERSION = 6;
+const DB_VERSION = 7;
 
 interface WishDB extends DBSchema {
   characters: {
@@ -97,6 +97,17 @@ interface WishDB extends DBSchema {
     key: string;
     value: Moment;
     indexes: { byCreatedAt: number };
+  };
+  /* v7 起：批量调用方案 & MCP 服务配置 */
+  schemes: {
+    key: string;
+    value: Scheme;
+    indexes: { byUpdatedAt: number };
+  };
+  mcpServers: {
+    key: string;
+    value: McpServer;
+    indexes: { byUpdatedAt: number };
   };
 }
 
@@ -168,6 +179,16 @@ export function db(): Promise<IDBPDatabase<WishDB>> {
       if (oldVersion < 6) {
         const moments = database.createObjectStore('moments', { keyPath: 'id' });
         moments.createIndex('byCreatedAt', 'createdAt');
+      }
+
+      // v6 → v7：加「批量方案」和「MCP 服务」两张表。
+      // 纯新增，不碰任何已有表 —— 老用户升级后两张表是空的，其他数据一个字不动。
+      if (oldVersion < 7) {
+        const schemes = database.createObjectStore('schemes', { keyPath: 'id' });
+        schemes.createIndex('byUpdatedAt', 'updatedAt');
+
+        const mcpServers = database.createObjectStore('mcpServers', { keyPath: 'id' });
+        mcpServers.createIndex('byUpdatedAt', 'updatedAt');
       }
 
       // 将来加字段时在这里续写。
@@ -756,10 +777,54 @@ export async function clearLogs(): Promise<void> {
   await database.clear('requestLogs');
 }
 
+/* ============================ 批量方案 & MCP 服务 ============================ */
+
+export async function listSchemes(): Promise<Scheme[]> {
+  const database = await db();
+  const all = await database.getAllFromIndex('schemes', 'byUpdatedAt');
+  return all.reverse();
+}
+
+export async function getScheme(id: string): Promise<Scheme | undefined> {
+  const database = await db();
+  return database.get('schemes', id);
+}
+
+export async function putScheme(scheme: Scheme): Promise<void> {
+  const database = await db();
+  await database.put('schemes', scheme);
+}
+
+export async function deleteScheme(id: string): Promise<void> {
+  const database = await db();
+  await database.delete('schemes', id);
+}
+
+export async function listMcpServers(): Promise<McpServer[]> {
+  const database = await db();
+  const all = await database.getAllFromIndex('mcpServers', 'byUpdatedAt');
+  return all.reverse();
+}
+
+export async function getMcpServer(id: string): Promise<McpServer | undefined> {
+  const database = await db();
+  return database.get('mcpServers', id);
+}
+
+export async function putMcpServer(server: McpServer): Promise<void> {
+  const database = await db();
+  await database.put('mcpServers', server);
+}
+
+export async function deleteMcpServer(id: string): Promise<void> {
+  const database = await db();
+  await database.delete('mcpServers', id);
+}
+
 /* ============================ 备份 / 恢复 ============================ */
 
 /**
- * 把库里 12 张表全部读出来，打成一个备份对象。
+ * 把库里 14 张表全部读出来，打成一个备份对象。
  *
  * 为什么整表原样搬运、不按字段重建：见 core/backup.ts 开头的说明。
  * 一句话 —— 角色卡里有我们不认识的字段，重建会抹掉它们。
@@ -779,7 +844,7 @@ export async function createBackup(): Promise<BackupFile> {
 /**
  * 用一份备份覆盖整个库。
  *
- * 顺序很重要：先在一个事务里清空 12 张表，再逐条写回。
+ * 顺序很重要：先在一个事务里清空 14 张表，再逐条写回。
  * 中间任何一步抛错，整个事务回滚 —— 不会出现「清了一半」的库。
  *
  * ⚠️ 写回时不要对 Character 做任何字段级处理，整条 put 进去就行。

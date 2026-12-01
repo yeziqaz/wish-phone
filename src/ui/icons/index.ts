@@ -10,7 +10,7 @@
  *   桌面图标用【实心】→ icon()
  *   内页图标用【线性】→ line()
  */
-export type IconName = 'character' | 'chat' | 'settings' | 'help';
+export type IconName = 'character' | 'chat' | 'settings' | 'help' | 'toolbox';
 
 const SOLID: Record<IconName, string> = {
   // 人形：圆头 + 半圆肩
@@ -32,6 +32,10 @@ const SOLID: Record<IconName, string> = {
   help:
     '<path d="M4 5.2A3.2 3.2 0 0 1 7.2 2H12v20H7.2A3.2 3.2 0 0 1 4 18.8z"/>' +
     '<path d="M13 2h3.8A3.2 3.2 0 0 1 20 5.2v13.6a3.2 3.2 0 0 1-3.2 3.2H13z" opacity=".4"/>',
+
+  // 工具箱：手提工具箱实心轮廓
+  toolbox:
+    '<path d="M9 4a2 2 0 0 0-2 2v1H4.5A2.5 2.5 0 0 0 2 9.5v9A2.5 2.5 0 0 0 4.5 21h15a2.5 2.5 0 0 0 2.5-2.5v-9A2.5 2.5 0 0 0 19.5 7H17V6a2 2 0 0 0-2-2H9zm0 3V6h6v1H9zm-4 5h14v2h-5v1.5h-4V14H5v-2z"/>',
 };
 
 export type LineIconName =

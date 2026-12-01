@@ -23,7 +23,7 @@ import {
   assign,
   SetupError as AiSetupError,
 } from '../../../ai/call';
-import { openModelPicker } from '../../../settings/api/model-picker';
+import { openModelPicker } from '../../../apps/toolbox/model-picker';
 import { parseCharacterAction } from './action';
 import { shouldShowTime, sleep } from './time';
 import { watchViewport } from './viewport';
@@ -651,7 +651,7 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
       <div class="msg-content" style="max-width: 100%;">
         <div class="msg-bubble">
           ${esc(message)}
-          ${withSetupLink ? '<button class="btn btn--sm chat-error__link" type="button" data-go="/settings/api?tab=assign">去设置模型</button>' : ''}
+          ${withSetupLink ? '<button class="btn btn--sm chat-error__link" type="button" data-go="/toolbox?tab=assign">去设置模型</button>' : ''}
         </div>
       </div>`;
     list.appendChild(wrapper);
@@ -1330,7 +1330,7 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
     banner.className = 'chat-setup';
     banner.innerHTML = `
       <span>${esc(error.message)}</span>
-      <button class="btn btn--sm" type="button" data-go="/settings/api?tab=assign">去设置</button>`;
+      <button class="btn btn--sm" type="button" data-go="/toolbox?tab=assign">去设置</button>`;
     list.prepend(banner);
   });
 

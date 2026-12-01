@@ -14,7 +14,7 @@ import { inlinePickerHTML } from './picker-inline';
      7.2 当前生效摘要条
      7.3 全局设置（核心 / 创作 / 理解 / 语音 四组）
      7.4 App 设置（折叠，只显示该 App 会用到的能力）
-     7.5 角色模型设置（入口行 → 子页 /settings/api/roles）
+     7.5 角色模型设置（入口行 → 子页 /toolbox/roles）
 
    ⚠️ §7.6：未自定义的项不许只写「默认」，要显示实际生效的值。
       所以「跟随」的项也往上解析一次，把真实模型名显示出来。
@@ -426,7 +426,7 @@ export async function mountAssignView(host: HTMLElement, onChange: () => void): 
       return;
     }
 
-    if (target.closest('[data-roles]')) location.hash = '/settings/api/roles';
+    if (target.closest('[data-roles]')) location.hash = '/toolbox/roles';
   });
 }
 
