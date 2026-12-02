@@ -51,7 +51,6 @@ import {
   actionNoteVisible,
   autoReplyOnBlurEnabled,
   displayUserName,
-  doubleClickReplyEnabled,
   sendModeValue,
   userAvatarFrame,
   walletBalanceValue,
@@ -711,9 +710,9 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
 
   /* ---------- 调用 AI 生成并回显 ---------- */
   const requestAssistantResponse = async (): Promise<void> => {
-    // 重入守卫。别的入口（send / poke / sendPay / retryLast / 失焦）都先看过 busy，
-    // 只有双击分支是直接进来的：它在上一条消息还没落库、或撤回/编辑正在写库时
-    // 也能触发，于是 AI 拿到的历史会缺掉刚发的那条。统一在入口挡一下。
+    // 重入守卫。调用方大多已经先看过 busy，但这里有两条路能绕进来：
+    // 一是 send() 在消息还没落库的空档里，二是撤回/编辑正在写库（那边也置了 busy）。
+    // 挡在入口最省事，也保证以后新加的调用点不会漏。
     if (busy) return;
     busy = true;
     sendButton.disabled = true;
@@ -1036,7 +1035,7 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
       onActionNoteChange: () => renderAllMessages(),
     }).then((result) => {
       if (result?.actionNoteChanged) renderAllMessages();
-      if (result?.sendModeChanged || result?.doubleClickReplyChanged || result?.autoReplyOnBlurChanged) {
+      if (result?.sendModeChanged || result?.autoReplyOnBlurChanged) {
         syncSendButton();
       }
     });
@@ -1306,19 +1305,10 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
     },
   });
 
-  sendButton.addEventListener('click', (event) => {
-    if (
-      event.detail >= 2
-      && doubleClickReplyEnabled()
-      && sendModeValue() === 'manual'
-      && pendingReply
-      && !input.value.trim()
-    ) {
-      void requestAssistantResponse();
-      return;
-    }
-    void send();
-  });
+  // 只有一下：manual 模式下「待回复 + 输入框空」时 send() 本来就走请求回复，
+  // 按钮那时也已经换成 sparkle 图标 —— 双击再单独开一条路只会和单击等价，
+  // 还绕过了 send() 的 busy 守卫，所以这里不再分单击双击。
+  sendButton.addEventListener('click', () => void send());
   plusButton.addEventListener('pointerdown', () => {
     suppressBlurReplyUntil = Date.now() + 500;
   });
