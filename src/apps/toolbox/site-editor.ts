@@ -1,11 +1,13 @@
 import './api.css';
 import { esc } from '../../core/dom';
+import { line } from '../../ui/icons';
 import { deleteSite, getSite, newId, putSite } from '../../core/db';
 import type { Site, SiteKey, SiteType } from '../../core/api-types';
 import { CAPABILITY_LABEL, DEFAULT_LIMITS } from '../../core/api-types';
 import { inferProtocol, inferSiteType, normalizeBaseUrl } from '../../core/api-catalog';
 import type { SiteDraft } from '../../core/api-paste';
 import { pullModels, testSite } from '../../ai/adapters/openai';
+import { PRESET_GROUPS, presetToDraft } from '../../core/api-presets';
 
 /* ==========================================================================
    站点编辑浮层（设计文档 §5.3 识别结果确认卡 / §5.4 手动添加）
@@ -34,6 +36,7 @@ export interface EditorOptions {
   onSaved: (message: string) => void;
   /** 浮层还开着但库里已经变了（测试连接 / 拉取模型），外面要跟着重画 */
   onChanged?: () => void;
+  presets?: boolean;
 }
 
 /** 把已有站点倒成草稿，好复用到同一个编辑器里 */
@@ -195,7 +198,7 @@ function noteOf(card: HTMLElement, text: string, ok: boolean): void {  const not
 }
 
 export function openSiteEditor(options: EditorOptions): void {
-  const { title, items, showType, onSaved, onChanged } = options;
+  const { title, items, showType, onSaved, onChanged, presets = false } = options;
   const overlay = document.createElement('div');
   overlay.className = 'api-editor';
   overlay.innerHTML = `
@@ -203,6 +206,10 @@ export function openSiteEditor(options: EditorOptions): void {
       <h2 class="api-editor__title">${esc(title)}</h2>
       <button class="api-editor__close" type="button" data-close>取消</button>
     </header>
+    ${presets ? `<section class="api-preset">
+      <h3 class="api-preset__title">常见接口</h3>
+      ${PRESET_GROUPS.map((group) => `<div class="api-preset__group"><p class="api-preset__label">${esc(group.label)}</p><div class="api-preset__list">${group.items.map((preset) => { const endpoint = preset.url.replace(/^https?:\/\//, ''); const status = preset.protocol === 'openai' ? 'OpenAI 兼容' : '原生 · 暂未接入调用'; return `<button class="api-preset__item" type="button" data-editor-preset="${esc(preset.id)}"><span class="api-preset__item-text"><span class="api-preset__item-meta"><span class="api-preset__item-name">${esc(preset.name)}</span><span class="api-preset__item-status">${esc(status)}</span></span><span class="api-preset__item-endpoint">${esc(endpoint)}</span></span><span class="api-preset__item-chev" aria-hidden="true">${line('chevron', 18)}</span></button>`; }).join('')}</div></div>`).join('')}
+    </section>` : ''}
     <div class="api-editor__list" data-list>
       ${items.map((item, index) => cardHTML(item, index, items.length, showType)).join('')}
     </div>
@@ -272,6 +279,20 @@ export function openSiteEditor(options: EditorOptions): void {
 
   overlay.addEventListener('click', (event) => {
     const target = event.target as HTMLElement;
+    const presetButton = target.closest<HTMLElement>('[data-editor-preset]');
+    if (presetButton && items.length === 1 && !items[0]?.siteId) {
+      const preset = PRESET_GROUPS.flatMap((group) => group.items).find((item) => item.id === presetButton.dataset.editorPreset);
+      const card = cards()[0];
+      if (!preset || !card) return;
+      const draft = presetToDraft(preset);
+      const name = card.querySelector<HTMLInputElement>('[data-field="name"]');
+      const url = card.querySelector<HTMLInputElement>('[data-field="url"]');
+      const type = card.querySelector<HTMLSelectElement>('[data-field="type"]');
+      if (name) name.value = draft.name;
+      if (url) url.value = draft.url;
+      if (type) type.value = draft.siteType;
+      return;
+    }
 
     if (target.closest('[data-close]')) {
       close();

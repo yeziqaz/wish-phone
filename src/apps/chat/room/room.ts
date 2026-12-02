@@ -293,7 +293,7 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
 
         <div class="chat-drawer" id="chat-drawer" hidden>
           <div class="chat-drawer-swiper" aria-label="扩展功能分页">
-            <div class="chat-drawer-page" aria-label="常用">
+            <div class="chat-drawer-page" aria-label="扩展功能">
               <button class="drawer-item" type="button" id="drawer-retry">
                 <span class="drawer-item__icon">${line('refresh', 22)}</span>
                 <span class="drawer-item__label">重新回答</span>
@@ -306,8 +306,6 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
                 <span class="drawer-item__icon">${line('provider', 20)}</span>
                 <span class="drawer-item__label" id="drawer-model-label">换模型</span>
               </button>
-            </div>
-            <div class="chat-drawer-page" aria-label="创作">
               <button class="drawer-item" type="button" id="drawer-image">
                 <span class="drawer-item__icon">${line('image', 20)}</span>
                 <span class="drawer-item__label">画一张</span>
@@ -320,8 +318,6 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
                 <span class="drawer-item__icon">${line('heart', 20)}</span>
                 <span class="drawer-item__label">红包</span>
               </button>
-            </div>
-            <div class="chat-drawer-page" aria-label="设置">
               <button class="drawer-item" type="button" data-go="/character/${esc(character.id)}?back=%2Fchat%2F${esc(character.id)}">
                 <span class="drawer-item__icon">${line('pencil', 20)}</span>
                 <span class="drawer-item__label">角色设定</span>
@@ -330,17 +326,15 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
                 <span class="drawer-item__icon">${line('book', 20)}</span>
                 <span class="drawer-item__label">世界书</span>
               </button>
+            </div>
+            <div class="chat-drawer-page" aria-label="设置">
               <button class="drawer-item" type="button" id="drawer-settings">
                 <span class="drawer-item__icon">${line('sparkle', 20)}</span>
                 <span class="drawer-item__label">聊天设置</span>
               </button>
-            </div>
+
           </div>
-          <div class="chat-drawer-dots" id="chat-drawer-dots" aria-hidden="true">
-            <span class="chat-drawer-dot is-active"></span>
-            <span class="chat-drawer-dot"></span>
-            <span class="chat-drawer-dot"></span>
-          </div>
+
         </div>
       </footer>
     </div>`;

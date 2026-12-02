@@ -5,7 +5,6 @@ import type { Assignment, Site } from '../../core/api-types';
 import { SITE_TYPE_LABEL } from '../../core/api-types';
 import { parseSites } from '../../core/api-paste';
 import type { SiteDraft } from '../../core/api-paste';
-import { PRESET_GROUPS, presetById, presetToDraft } from '../../core/api-presets';
 import {
   computeSiteStats,
   filterAndSortSites,
@@ -69,7 +68,6 @@ export async function mountApiPage(
   let importDraftText = '';
   let toastTimer: number | null = null;
   // 常见接口预设面板是否展开（与粘贴导入卡各自独立，互不影响）
-  let presetOpen = false;
 
   root.innerHTML = `
     <div class="api-page">
@@ -216,11 +214,7 @@ export async function mountApiPage(
   function sitesListHTML(): string {
     if (sites.length === 0) {
       return `
-        <div class="empty">
-          <p class="empty__title">把你的 API 信息粘贴进来，自动填好</p>
-          <p class="empty__hint">名称、地址、Key 一起粘进来就行，格式乱了也能认。</p>
-          <button class="btn btn--sm jelly" type="button" data-action="open-preset">或者从常见接口里挑一个</button>
-        </div>`;
+<div class="empty"></div>`;
     }
 
     const filtered = filterAndSortSites(sites, {
@@ -266,25 +260,6 @@ export async function mountApiPage(
   }
 
   /** 预设面板的展开状态；与导入卡互不干扰 */
-  function updatePresetPanel(): void {
-    const panel = body.querySelector<HTMLElement>('#api-preset-body');
-    const toggle = body.querySelector<HTMLButtonElement>('#api-preset-toggle');
-    if (panel) panel.hidden = !presetOpen;
-    if (toggle) toggle.setAttribute('aria-expanded', String(presetOpen));
-  }
-  /** 点预设条目：只把地址和类型填好，Key 永远留空给用户自己粘 */
-  function openPreset(id: string): void {
-    const preset = presetById(id);
-    if (!preset) return;
-    openSiteEditor({
-      title: preset.name,
-      items: [{ draft: presetToDraft(preset) }],
-      showType: false,
-      onSaved: (message) => {
-        void refresh(message);
-      },
-    });
-  }
   function renderSitesShell(): void {
     body.innerHTML = `
       <div id="api-stats-slot">${statsHTML()}</div>
@@ -320,55 +295,7 @@ export async function mountApiPage(
           </div>
         </div>
       </section>
-      <section class="api-preset">
-        <button
-          class="api-preset__head"
-          type="button"
-          id="api-preset-toggle"
-          aria-expanded="${presetOpen}"
-          aria-controls="api-preset-body"
-        >
-          <span class="api-preset__icon">${line('provider', 18)}</span>
-          <span class="api-preset__text">
-            <span class="api-preset__title">常见接口</span>
-            <span class="api-preset__sub">选择服务商，填入自己的 Key</span>
-          </span>
-          <span class="api-preset__chev">${line('chevron', 18)}</span>
-        </button>
-        <div class="api-preset__body" id="api-preset-body" ${presetOpen ? '' : 'hidden'}>
-          ${PRESET_GROUPS.map(
-            (group) => `
-            <div class="api-preset__group">
-              <p class="api-preset__label">${esc(group.label)}</p>
-              <div class="api-preset__list">
-                ${group.items
-                  .map((item) => {
-                    const endpoint = item.url.replace(/^https?:\/\//, '');
-                    const status = item.protocol === 'openai' ? 'OpenAI 兼容' : '原生 · 暂未接入调用';
-                    return `
-                  <button
-                    class="api-preset__item"
-                    type="button"
-                    data-preset="${esc(item.id)}"
-                    aria-label="${esc(`${item.name}，${endpoint}，${status}`)}"
-                  >
-                    <span class="api-preset__item-text">
-                      <span class="api-preset__item-meta">
-                        <span class="api-preset__item-name">${esc(item.name)}</span>
-                        <span class="api-preset__item-status">${esc(status)}</span>
-                      </span>
-                      <span class="api-preset__item-endpoint" title="${esc(item.url)}">${esc(endpoint)}</span>
-                    </span>
-                    <span class="api-preset__item-chev" aria-hidden="true">${line('chevron', 18)}</span>
-                  </button>`;
-                  })
-                  .join('')}
-              </div>
-            </div>`,
-          ).join('')}
-          <p class="field__note">选好后确认地址并填写 Key，保存后再测试连接。</p>
-        </div>
-      </section>
+
 
       ${
         sites.length > 0
@@ -428,18 +355,6 @@ export async function mountApiPage(
     bindOnce(body, 'sites-click', 'click', (event) => {
       const target = event.target as HTMLElement;
 
-      // 0. 常见接口预设
-      if (target.closest('#api-preset-toggle')) {
-        presetOpen = !presetOpen;
-        updatePresetPanel();
-        return;
-      }
-      const presetBtn = target.closest<HTMLElement>('[data-preset]');
-      if (presetBtn) {
-        const presetId = presetBtn.dataset.preset;
-        if (presetId) openPreset(presetId);
-        return;
-      }
       // 1. 折叠/展开智能导入
       if (target.closest('#api-import-toggle')) {
         importOpen = !importOpen;
@@ -508,12 +423,6 @@ export async function mountApiPage(
         const action = actionBtn.dataset.action;
         const siteId = actionBtn.dataset.siteId ?? '';
 
-        if (action === 'open-preset') {
-          presetOpen = true;
-          updatePresetPanel();
-          body.querySelector('#api-preset-toggle')?.scrollIntoView({ block: 'center' });
-          return;
-        }
         if (action === 'reset-filter') {
           healthFilter = 'all';
           typeFilter = 'all';
@@ -643,6 +552,7 @@ export async function mountApiPage(
         },
       ],
       showType: true,
+      presets: true,
       onSaved: (message) => {
         if (!message) return;
         tab = 'sites';

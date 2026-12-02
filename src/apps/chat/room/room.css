@@ -428,10 +428,10 @@
 /* 用 flex 换行而不是 grid：一行固定 4 个（对齐微信/QQ 的节奏），
    剩下不足一行时自动居中，不会出现「半排空位」那种没做完的样子。 */
 .chat-drawer-page {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--sp-3) var(--sp-2);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2);
   width: 100%;
   min-width: 100%;
   scroll-snap-align: start;
@@ -441,8 +441,8 @@
 }
 
 .chat-drawer-page > .drawer-item {
-  flex: 0 0 calc((100% - 3 * var(--sp-2)) / 4);
-  max-width: 88px;
+  width: 100%;
+  min-width: 0;
 }
 
 /* 页码点：让用户知道右边还有页，而不是以为只有三个图标。 */
