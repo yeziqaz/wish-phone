@@ -26,7 +26,7 @@ import type {
 } from './types';
 import type { Assignment, McpServer, RequestLog, Scheme, Site } from './api-types';
 import { LOG_RETENTION_DAYS } from './api-types';
-import { BACKUP_TABLES, buildBackup } from './backup';
+import { BACKUP_TABLES, buildBackup, missingTables } from './backup';
 import type { BackupFile, BackupTable, BackupTables } from './backup';
 
 const DB_NAME = 'wish-phone';
@@ -870,6 +870,13 @@ export async function restoreBackup(
   // 事务只开在选中的表上：idb 的事务范围就是这个清单，写别的表会直接抛错，
   // 相当于再加一道「不可能误清」的保险
   const scope = BACKUP_TABLES.filter((name) => wanted.includes(name));
+  // 缺表要在清空之前就拦下来：这里一旦开事务就会先 clear()，
+  // 虽然后面抛错会让事务回滚（数据不丢），但用户看到的会是「已停止导入」
+  // 这种半路失败的提示，而不是「这个文件里没有你要的那几张表」。
+  const lacking = missingTables(file, scope);
+  if (lacking.length > 0) {
+    throw new Error(`备份文件里没有这些数据：${lacking.join('、')}。为免覆盖后丢东西，已停止导入。`);
+  }
   const tx = database.transaction(scope, 'readwrite');
   for (const name of scope) {
     await tx.objectStore(name).clear();

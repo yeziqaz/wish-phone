@@ -209,6 +209,24 @@ export function parseBackup(text: string, options: ParseOptions = {}): BackupFil
   };
 }
 
+/**
+ * 这次要导入的表里，文件里没有的那几张（返回中文名，按传入顺序）。
+ *
+ * restoreBackup 是「先清空、再写入」的，所以「缺表」必须在清空之前就发现。
+ * 抽成纯函数是为了让这条约束能在 tests/backup.test.ts 里直接盯住 ——
+ * 它不碰 IndexedDB，也就没什么好绕的。
+ */
+export function missingTables(
+  file: BackupFile,
+  names: readonly BackupTable[],
+): string[] {
+  const missing: string[] = [];
+  for (const name of names) {
+    if (file.tables[name] === undefined) missing.push(BACKUP_TABLE_LABEL[name]);
+  }
+  return missing;
+}
+
 /** 文件里实际带了哪些表，按 BACKUP_TABLES 的固定顺序 */
 export function tablesInFile(file: BackupFile): BackupTable[] {
   const names: BackupTable[] = [];

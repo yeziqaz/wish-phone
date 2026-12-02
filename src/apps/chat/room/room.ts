@@ -711,6 +711,10 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
 
   /* ---------- 调用 AI 生成并回显 ---------- */
   const requestAssistantResponse = async (): Promise<void> => {
+    // 重入守卫。别的入口（send / poke / sendPay / retryLast / 失焦）都先看过 busy，
+    // 只有双击分支是直接进来的：它在上一条消息还没落库、或撤回/编辑正在写库时
+    // 也能触发，于是 AI 拿到的历史会缺掉刚发的那条。统一在入口挡一下。
+    if (busy) return;
     busy = true;
     sendButton.disabled = true;
     const withTap = pendingTap;

@@ -8,6 +8,7 @@ import {
   backupFileName,
   backupSummary,
   buildBackup,
+  missingTables,
   parseBackup,
   tablesInFile,
 } from '../src/core/backup.ts';
@@ -312,6 +313,28 @@ test('tablesInFile 按 BACKUP_TABLES 的固定顺序列出文件里有哪些表'
   const file = buildBackup({ messages: [], characters: [], providers: [] }, 7);
   assert.deepStrictEqual(tablesInFile(file), ['characters', 'messages', 'providers']);
   assert.deepStrictEqual(tablesInFile(buildBackup({}, 7)), []);
+});
+
+/* -------------------------------------------------------------------------- */
+/* 导入前的缺表预检（restoreBackup 在清库之前调它）                            */
+/* -------------------------------------------------------------------------- */
+
+test('missingTables：文件里没带的表按中文名报出来', () => {
+  const file = buildBackup({ characters: [{ id: 'a' }] }, 7);
+  assert.deepStrictEqual(missingTables(file, ['characters']), []);
+  assert.deepStrictEqual(missingTables(file, ['characters', 'messages', 'schemes']), [
+    '消息',
+    '方案',
+  ]);
+});
+
+test('missingTables：全表备份对任何子集都不缺', () => {
+  const file = buildBackup(makeTables(), 7);
+  assert.deepStrictEqual(missingTables(file, BACKUP_TABLES), []);
+});
+
+test('missingTables：空清单不报缺（没勾任何表是另一回事）', () => {
+  assert.deepStrictEqual(missingTables(buildBackup({}, 7), []), []);
 });
 
 test('摘要传了 only 就只数这几张表', () => {
