@@ -12,6 +12,7 @@ import type { Character, CharacterPhoto } from '../../core/types';
 import { avatarImage } from '../../ui/avatar';
 import { line } from '../../ui/icons';
 import { blankCharacter } from './shared';
+import { forceReapplyBuiltins, markWuliEdited } from './defaults';
 import { pickPhoto } from '../../ui/photo-crop';
 import './characters.css';
 
@@ -106,9 +107,13 @@ export async function mountCharacterEdit(
   }
 
   const isNew = id === 'new';
-  /* 内置角色（wuli）的卡不给改：它是产品的默认助手，
-     用户改了人设或者删了它，处理问题的行为就变了。
-     这里只是把编辑入口收起来，不是删功能 —— 页面照常能看。 */
+  /* 内置角色（wuli）的卡现在可以改（用户 2026-12-02 明确要求）。
+     早前这里写的是「不给改」，理由是「用户改了人设，处理问题的行为就变了」；
+     那个担心仍然成立，但现在换成了另一套保障：
+       1. 卡上的 builtin 标记还在 → 提示词与分段策略照旧走内置那套；
+       2. 用户一保存就置「改过」标记 → 版本升级不再覆盖他写的内容；
+       3. 想回出厂，页面上有「恢复默认设定」这个出口。
+     所以 isBuiltin 现在只用来决定「要不要显示这块额外说明与按钮」。 */
   const isBuiltin = character.builtin === true;
   const world = character.worldId ? await getWorld(character.worldId) : undefined;
   const branches = world ? await listBranches(world.id) : [];
@@ -167,7 +172,7 @@ export async function mountCharacterEdit(
             <p class="dossier__relation" id="c-relation-line">
               ${esc(character.relationToUser?.trim() || '还没写和你的关系')}
             </p>
-            ${isBuiltin ? `<p class="dossier__builtin-badge">内置角色 · 设定只读</p>` : ''}
+            ${isBuiltin ? `<p class="dossier__builtin-badge">内置角色 · 可以改</p>` : ''}
             <div class="gallery__actions">
               <button class="gallery__action-btn" type="button" id="c-prompt-toggle"
                       aria-expanded="false">提示词</button>
@@ -277,32 +282,32 @@ export async function mountCharacterEdit(
         </div>
       </section>
 
-      ${isBuiltin
-        ? `<div class="row-actions row-actions--main">
-             <button class="btn btn--primary jelly" type="button" data-go="/chat/${esc(character.id)}">
-               和 ${esc(character.name || 'TA')} 聊天
-             </button>
-           </div>`
-        : `<div class="row-actions row-actions--main">
-             <button class="btn btn--primary jelly" type="button" id="c-save">
-               ${isNew ? '创建' : '保存'}
-             </button>
-           </div>`}
+      <div class="row-actions row-actions--main">
+        <button class="btn btn--primary jelly" type="button" id="c-save">
+          ${isNew ? '创建' : '保存'}
+        </button>
+      </div>
       <p class="field__note" id="c-save-result"></p>
+      ${isBuiltin
+        ? `<div class="dossier__builtin">
+             <p class="dossier__builtin-text">wuli 是内置助手，这张卡现在可以改。改过之后，版本升级不会再覆盖你的设定；想回到出厂的样子，点下面这个。</p>
+             <div class="dossier__builtin-actions">
+               <button class="btn btn--ghost" type="button" data-go="/chat/${esc(character.id)}">
+                 和 ${esc(character.name || 'TA')} 聊天
+               </button>
+               <button class="btn btn--ghost" type="button" id="c-reset">恢复默认设定</button>
+             </div>
+             <p class="dossier__builtin-hint" id="c-reset-hint"></p>
+           </div>`
+        : ''}
     </div>`;
 
-  /* 内置角色：把所有输入控件一律设成只读。
-     不是把控件藏起来 —— 用户还能看设定，只是不能改。
-     只读比隐藏好：他看得见 wuli 的人设是什么、为什么这么回话。 */
-  if (isBuiltin) {
-    root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea').forEach((el) => {
-      el.readOnly = true;
-    });
-    // 按钮类操作（加照片、加开场白、删照片）一并禁用
-    root.querySelectorAll<HTMLButtonElement>('#c-add-photo, #c-add-opening, #c-remove-photo').forEach((el) => {
-      el.hidden = true;
-    });
-  }
+  /* 内置角色 wuli 的卡是可编辑的 —— 这是定案，AGENTS.md §2.3 已同步改写，
+     不再有「只读」这条限制，后来的人不要再把它加回去。
+
+     为什么可以放心放开：卡上的 builtin 标记还在，它仍然走内置助手那套
+     提示词和分段策略（见 room.ts / split.ts）；用户改的只是文字内容。
+     用户一保存就打 wuliEdited 标记，版本迁移从此让路；想回出厂有「恢复默认设定」。 */
 
   /* ---------- 人物形象参考：多张、左滑切换 ---------- */
   const track = must<HTMLElement>(root, '#c-track');
@@ -504,10 +509,45 @@ export async function mountCharacterEdit(
         }
         result.textContent = '已保存。';
         result.className = 'field__note is-ok';
+        // 内置角色的卡一旦被保存，就记下「用户动过」：以后版本升级不再覆盖他改的内容。
+        // 只对 wuli 有意义，普通角色没有迁移逻辑，置标记也无害（但没必要，所以只在内置时置）
+        if (isBuiltin) await markWuliEdited();
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         result.textContent = `保存失败：${message}`;
         result.className = 'field__note is-bad';
+      }
+    })();
+  });
+
+  /* 「恢复默认设定」：内置角色专属。
+     走 forceReapplyBuiltins（它会把两个版本号置 0、清掉「用户改过」标记，
+     再跑一遍迁移），所以语义就是「明确覆盖」，和版本升级时的「让路」互不打架。
+     恢复完刷新一次页面 —— 输入框里现在还是用户改过的旧值，
+     不刷新的话他看到的是「按钮点了但内容没变」，会以为坏了。 */
+  root.querySelector('#c-reset')?.addEventListener('click', () => {
+    void (async () => {
+      const hint = root.querySelector<HTMLElement>('#c-reset-hint');
+      const resetButton = root.querySelector<HTMLButtonElement>('#c-reset');
+      if (hint) {
+        hint.textContent = '正在恢复…';
+        hint.className = 'dossier__builtin-hint';
+      }
+      if (resetButton) resetButton.disabled = true;
+      try {
+        await forceReapplyBuiltins();
+        if (hint) {
+          hint.textContent = '已恢复出厂设定，正在刷新…';
+          hint.className = 'dossier__builtin-hint is-good';
+        }
+        window.setTimeout(() => location.reload(), 600);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (hint) {
+          hint.textContent = `恢复失败：${message}`;
+          hint.className = 'dossier__builtin-hint is-bad';
+        }
+        if (resetButton) resetButton.disabled = false;
       }
     })();
   });

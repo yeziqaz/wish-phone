@@ -1969,6 +1969,106 @@
   gap: var(--sp-2);
 }
 
+/* ---------- 常见接口预设 ---------- */
+.api-preset {
+  background: var(--surface);
+  border: var(--border-w) solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.api-preset__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: 54px;
+  padding: var(--sp-3) var(--sp-4);
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.api-preset__icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--ink);
+  flex-shrink: 0;
+}
+.api-preset__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.api-preset__title {
+  font-size: var(--fs-base);
+  font-weight: var(--fw-semibold);
+  color: var(--ink);
+  line-height: var(--lh-tight);
+}
+.api-preset__sub {
+  font-size: var(--fs-caption);
+  color: var(--ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.api-preset__chev {
+  display: grid;
+  place-items: center;
+  color: var(--ink-4);
+  flex-shrink: 0;
+  transition: transform var(--dur-normal) var(--ease-out);
+}
+.api-preset__head[aria-expanded='true'] .api-preset__chev {
+  transform: rotate(90deg);
+}
+.api-preset__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  border-top: var(--border-w) solid var(--line);
+}
+.api-preset__body[hidden] {
+  display: none;
+}
+.api-preset__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.api-preset__label {
+  margin: 0;
+  font-size: var(--fs-caption);
+  color: var(--ink-4);
+  line-height: var(--lh-tight);
+}
+.api-preset__pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.api-preset__item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap-min);
+  padding: 0 var(--sp-4);
+  border: var(--border-w) solid var(--line-strong);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-tight);
+  cursor: pointer;
+}
 @media (hover: hover) {
   .api-stat:hover {
     border-color: var(--line-strong);
@@ -1977,6 +2077,13 @@
   .api-site-card__body:hover,
   .api-icon-btn:hover {
     background: var(--surface-2);
+  }
+  .api-preset__head:hover {
+    background: var(--surface-2);
+  }
+  .api-preset__item:hover {
+    border-color: var(--ink-3);
+    color: var(--ink);
   }
   .api-pill:hover {
     border-color: var(--ink-3);
@@ -1995,6 +2102,7 @@
   .api-view-switch__item,
   .api-stat,
   .api-import-accordion__chev,
+  .api-preset__chev,
   .api-site-search,
   .api-toast {
     transition: none;

@@ -1,5 +1,9 @@
 import {
   actionNoteVisible,
+  autoReplyOnBlurEnabled,
+  doubleClickReplyEnabled,
+  setAutoReplyOnBlurEnabled,
+  setDoubleClickReplyEnabled,
   sendModeValue,
   setActionNoteVisible,
   setSendMode,
@@ -34,12 +38,16 @@ export interface ChatSettingsResult {
   actionNoteChanged: boolean;
   /** 发送模式被动过（调用方可能需要刷新发送按钮态） */
   sendModeChanged: boolean;
+  doubleClickReplyChanged: boolean;
+  autoReplyOnBlurChanged: boolean;
 }
 
 export function openChatSettings(config: ChatSettingsConfig): Promise<ChatSettingsResult | null> {
   return new Promise((resolve) => {
     let actionNoteChanged = false;
     let sendModeChanged = false;
+    let doubleClickReplyChanged = false;
+    let autoReplyOnBlurChanged = false;
     let closed = false;
 
     const root = document.createElement('div');
@@ -76,8 +84,15 @@ export function openChatSettings(config: ChatSettingsConfig): Promise<ChatSettin
                 <span class="switch__track"></span>
               </span>
             </label>
+            <label class="cs-row">
+              <span class="cs-row__text"><span class="cs-row__title">双击发送按钮请求回复</span><span class="cs-row__sub">只在有待回复消息时生效</span></span>
+              <span class="switch"><input type="checkbox" id="cs-double-click" ${doubleClickReplyEnabled() ? 'checked' : ''}><span class="switch__track"></span></span>
+            </label>
+            <label class="cs-row">
+              <span class="cs-row__text"><span class="cs-row__title">键盘收起时自动回复</span><span class="cs-row__sub">手动发送模式下，输入框失焦后请求 AI</span></span>
+              <span class="switch"><input type="checkbox" id="cs-auto-blur" ${autoReplyOnBlurEnabled() ? 'checked' : ''}><span class="switch__track"></span></span>
+            </label>
           </section>
-
           <section class="cs-group">
             <h3 class="cs-group__title">外观</h3>
             <button class="me-row" type="button" id="cs-beauty">
@@ -112,13 +127,13 @@ export function openChatSettings(config: ChatSettingsConfig): Promise<ChatSettin
     root.addEventListener('click', (event) => {
       const target = event.target as HTMLElement;
       if (target.closest('[data-cancel]')) {
-        finish({ actionNoteChanged, sendModeChanged });
+        finish({ actionNoteChanged, sendModeChanged, doubleClickReplyChanged, autoReplyOnBlurChanged });
         return;
       }
 
       // 外观全部在「聊天美化」里调，这里只负责把她送过去
       if (target.closest('#cs-beauty')) {
-        finish({ actionNoteChanged, sendModeChanged });
+        finish({ actionNoteChanged, sendModeChanged, doubleClickReplyChanged, autoReplyOnBlurChanged });
         config.onOpenBeauty?.();
       }
     });
@@ -136,7 +151,18 @@ export function openChatSettings(config: ChatSettingsConfig): Promise<ChatSettin
         setSendMode((event.target as HTMLInputElement).checked ? 'manual' : 'auto');
         sendModeChanged = true;
       });
-
+    root
+      .querySelector<HTMLInputElement>('#cs-double-click')
+      ?.addEventListener('change', (event) => {
+        setDoubleClickReplyEnabled((event.target as HTMLInputElement).checked);
+        doubleClickReplyChanged = true;
+      });
+    root
+      .querySelector<HTMLInputElement>('#cs-auto-blur')
+      ?.addEventListener('change', (event) => {
+        setAutoReplyOnBlurEnabled((event.target as HTMLInputElement).checked);
+        autoReplyOnBlurChanged = true;
+      });
     document.addEventListener('keydown', onKey);
     document.body.appendChild(root);
     requestAnimationFrame(() => root.classList.add('is-open'));

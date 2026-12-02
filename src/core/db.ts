@@ -27,7 +27,7 @@ import type {
 import type { Assignment, McpServer, RequestLog, Scheme, Site } from './api-types';
 import { LOG_RETENTION_DAYS } from './api-types';
 import { BACKUP_TABLES, buildBackup } from './backup';
-import type { BackupFile, BackupTable } from './backup';
+import type { BackupFile, BackupTable, BackupTables } from './backup';
 
 const DB_NAME = 'wish-phone';
 const DB_VERSION = 7;
@@ -824,7 +824,10 @@ export async function deleteMcpServer(id: string): Promise<void> {
 /* ============================ 备份 / 恢复 ============================ */
 
 /**
- * 把库里 14 张表全部读出来，打成一个备份对象。
+ * 把库里的表读出来，打成一个备份对象。
+ *
+ * 不传 names 就是 14 张全读（整体备份）；传了就只有那几张（分模块备份），
+ * 文件里也只有那几张 —— 没读的表连键都不出现，导入时才不会误清。
  *
  * 为什么整表原样搬运、不按字段重建：见 core/backup.ts 开头的说明。
  * 一句话 —— 角色卡里有我们不认识的字段，重建会抹掉它们。
@@ -832,38 +835,55 @@ export async function deleteMcpServer(id: string): Promise<void> {
  * 读的时候用 getAll()，它不关心主键叫什么名字
  * （settings 表的主键是 key，其余是 id）。
  */
-export async function createBackup(): Promise<BackupFile> {
+export async function createBackup(names?: readonly BackupTable[]): Promise<BackupFile> {
   const database = await db();
-  const tables = {} as Record<BackupTable, unknown[]>;
+  const wanted = names ?? BACKUP_TABLES;
+  if (wanted.length === 0) throw new Error('没有选中任何要导出的数据。');
+  const tables: BackupTables = {};
+  // 按 BACKUP_TABLES 的顺序读，导出顺序就固定，和用户勾选的先后无关
   for (const name of BACKUP_TABLES) {
+    if (!wanted.includes(name)) continue;
     tables[name] = await database.getAll(name);
   }
   return buildBackup(tables, DB_VERSION);
 }
 
 /**
- * 用一份备份覆盖整个库。
+ * 用一份备份覆盖库里的数据。
  *
- * 顺序很重要：先在一个事务里清空 14 张表，再逐条写回。
+ * 不传 names 就是整体导入：清空 14 张表再写回。
+ * 传了 names 就是分模块导入：**只清空、只写回这几张**，别的表一个字节都不动 ——
+ * 这是分模块备份的意义所在，多清一张就是凭空毁掉用户的数据。
+ *
+ * 顺序很重要：先在一个事务里清空，再逐条写回。
  * 中间任何一步抛错，整个事务回滚 —— 不会出现「清了一半」的库。
  *
  * ⚠️ 写回时不要对 Character 做任何字段级处理，整条 put 进去就行。
  */
-export async function restoreBackup(file: BackupFile): Promise<void> {
+export async function restoreBackup(
+  file: BackupFile,
+  names?: readonly BackupTable[],
+): Promise<void> {
   const database = await db();
-  const tx = database.transaction([...BACKUP_TABLES], 'readwrite');
-
-  for (const name of BACKUP_TABLES) {
+  const wanted = names ?? BACKUP_TABLES;
+  if (wanted.length === 0) throw new Error('没有选中任何要导入的数据。');
+  // 事务只开在选中的表上：idb 的事务范围就是这个清单，写别的表会直接抛错，
+  // 相当于再加一道「不可能误清」的保险
+  const scope = BACKUP_TABLES.filter((name) => wanted.includes(name));
+  const tx = database.transaction(scope, 'readwrite');
+  for (const name of scope) {
     await tx.objectStore(name).clear();
   }
-  for (const name of BACKUP_TABLES) {
+  for (const name of scope) {
+    const rows = file.tables[name];
+    // 文件里没有这张表（比如导的是只含「角色」的备份，却勾了「消息」）
+    if (rows === undefined) throw new Error('备份文件里没有这张表的数据，已停止导入。');
     const store = tx.objectStore(name);
-    for (const row of file.tables[name]) {
+    for (const row of rows) {
       // row 来自我们自己导出的文件，结构就是这张表的 value；
       // 但类型上它只是 unknown，所以这里必须断言，不能让 TS 猜。
       await store.put(row as never);
     }
   }
-
   await tx.done;
 }

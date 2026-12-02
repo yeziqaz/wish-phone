@@ -87,6 +87,8 @@ const OFFICIAL_HOSTS = [
   'dashscope.aliyuncs.com',
   'open.bigmodel.cn',
   'api.moonshot.cn',
+  // 火山方舟（豆包）。域名长得像中转站，其实是要自己填接入点的官方站
+  'ark.cn-beijing.volces.com',
 ];
 
 /** 聚合平台：一个 Key 通吃多家模型，余额接口也各家不同 */

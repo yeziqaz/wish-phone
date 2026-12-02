@@ -41,13 +41,22 @@ import { payContentText, payInfoOf, payKindLabel, withPayStatus, type PayInfo, t
 import { openPayPanel } from './pay-panel';
 import { payRowHTML } from './pay-bubble';
 import { openChatSettings } from './settings';
-import { openRoomMenu } from './room-menu';
+
 import { syncThemeColorFromTop } from '../../../ui/theme-color';
 import { avatarDecorOf } from '../beauty/render';
 import { beautyVariables } from '../beauty/css';
 import { activeScheme, adoptLegacyFrame, loadAssets, loadBeauty } from '../beauty/store';
 import { openBeautyPanel } from '../beauty/editor/panel';
-import { actionNoteVisible, displayUserName, sendModeValue, userAvatarFrame, walletBalanceValue, changeWalletBalance } from '../../../core/prefs';
+import {
+  actionNoteVisible,
+  autoReplyOnBlurEnabled,
+  displayUserName,
+  doubleClickReplyEnabled,
+  sendModeValue,
+  userAvatarFrame,
+  walletBalanceValue,
+  changeWalletBalance,
+} from '../../../core/prefs';
 import { fillPlaceholders } from '../../../core/placeholders';
 import { ApiError } from '../../../ai/errors';
 import './room.css';
@@ -284,23 +293,25 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
         </div>
 
         <div class="chat-drawer" id="chat-drawer" hidden>
-          <div class="chat-drawer-swiper">
-            <div class="chat-drawer-page">
+          <div class="chat-drawer-swiper" aria-label="扩展功能分页">
+            <div class="chat-drawer-page" aria-label="常用">
               <button class="drawer-item" type="button" id="drawer-retry">
                 <span class="drawer-item__icon">${line('refresh', 22)}</span>
                 <span class="drawer-item__label">重新回答</span>
               </button>
-              <button class="drawer-item" type="button" data-go="/character/${esc(character.id)}?back=%2Fchat%2F${esc(character.id)}">
-                <span class="drawer-item__icon">${line('pencil', 20)}</span>
-                <span class="drawer-item__label">角色设定</span>
-              </button>
-              <button class="drawer-item" type="button" id="drawer-image">
-                <span class="drawer-item__icon">${line('image', 20)}</span>
-                <span class="drawer-item__label">画一张</span>
-              </button>
               <button class="drawer-item" type="button" id="drawer-speak">
                 <span class="drawer-item__icon">${line('mic', 20)}</span>
                 <span class="drawer-item__label">读出来</span>
+              </button>
+              <button class="drawer-item" type="button" id="drawer-model">
+                <span class="drawer-item__icon">${line('provider', 20)}</span>
+                <span class="drawer-item__label" id="drawer-model-label">换模型</span>
+              </button>
+            </div>
+            <div class="chat-drawer-page" aria-label="创作">
+              <button class="drawer-item" type="button" id="drawer-image">
+                <span class="drawer-item__icon">${line('image', 20)}</span>
+                <span class="drawer-item__label">画一张</span>
               </button>
               <button class="drawer-item" type="button" id="drawer-transfer">
                 <span class="drawer-item__icon">${line('send', 20)}</span>
@@ -310,9 +321,11 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
                 <span class="drawer-item__icon">${line('heart', 20)}</span>
                 <span class="drawer-item__label">红包</span>
               </button>
-              <button class="drawer-item" type="button" id="drawer-model">
-                <span class="drawer-item__icon">${line('provider', 20)}</span>
-                <span class="drawer-item__label" id="drawer-model-label">换模型</span>
+            </div>
+            <div class="chat-drawer-page" aria-label="设置">
+              <button class="drawer-item" type="button" data-go="/character/${esc(character.id)}?back=%2Fchat%2F${esc(character.id)}">
+                <span class="drawer-item__icon">${line('pencil', 20)}</span>
+                <span class="drawer-item__label">角色设定</span>
               </button>
               <button class="drawer-item" type="button" data-go="/settings/lore">
                 <span class="drawer-item__icon">${line('book', 20)}</span>
@@ -323,6 +336,11 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
                 <span class="drawer-item__label">聊天设置</span>
               </button>
             </div>
+          </div>
+          <div class="chat-drawer-dots" id="chat-drawer-dots" aria-hidden="true">
+            <span class="chat-drawer-dot is-active"></span>
+            <span class="chat-drawer-dot"></span>
+            <span class="chat-drawer-dot"></span>
           </div>
         </div>
       </footer>
@@ -384,6 +402,18 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
   const sendButton = must<HTMLButtonElement>(root, '#chat-send');
   const plusButton = must<HTMLButtonElement>(root, '#chat-plus');
   const drawer = must<HTMLElement>(root, '#chat-drawer');
+  const drawerSwiper = must<HTMLElement>(root, '.chat-drawer-swiper');
+  const drawerDots = must<HTMLElement>(root, '#chat-drawer-dots');
+  /** 把「滑到第几页」同步成底下的小圆点。纯视觉，不参与功能。 */
+  const syncDrawerDots = (): void => {
+    const width = drawerSwiper.clientWidth;
+    if (width <= 0) return;
+    const page = Math.round(drawerSwiper.scrollLeft / width);
+    const dots = drawerDots.children;
+    for (let i = 0; i < dots.length; i += 1) {
+      dots[i]?.classList.toggle('is-active', i === page);
+    }
+  };
   const retryBtn = must<HTMLButtonElement>(root, '#drawer-retry');
   const imageBtn = must<HTMLButtonElement>(root, '#drawer-image');
   const speakBtn = must<HTMLButtonElement>(root, '#drawer-speak');
@@ -407,6 +437,7 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
   let busy = false;
   let pendingReply = false;
   let pendingTap = false;
+  let suppressBlurReplyUntil = 0;
 
   const syncSendButton = (): void => {
     const hasDraft = input.value.trim().length > 0;
@@ -975,19 +1006,11 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
     });
   };
 
-  /* 右上角「···」：先分一层菜单，再决定进角色档案还是聊天室美化。
-     以前它是直通角色档案的 —— 用户 2026-11-17 指出这是两件事，要分开。 */
+  /* 右上角「···」：进独立的聊天室菜单页（/chat/:id/menu）。
+     以前是底部弹层，2026-12-01 用户要求改成完整页面，
+     因为弹层里放不下「角色档案 / 美化 / 设置」这一整套东西。 */
   moreBtn.addEventListener('click', () => {
-    void openRoomMenu({ title: character.name || '未命名' }).then((choice) => {
-      if (choice === 'beauty') {
-        openBeauty();
-        return;
-      }
-      if (choice === 'dossier') {
-        // back 参数让档案页的返回键回到这间聊天室，而不是角色卡列表
-        navigate(`/character/${character.id}?back=${encodeURIComponent(`/chat/${character.id}`)}`);
-      }
-    });
+    navigate(`/chat/${encodeURIComponent(character.id)}/menu`);
   });
 
   /* 聊天美化：全屏面板。
@@ -1006,9 +1029,12 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
     chatPage.classList.remove('is-drawer');
     void openChatSettings({
       onOpenBeauty: () => openBeauty(),
+      onActionNoteChange: () => renderAllMessages(),
     }).then((result) => {
       if (result?.actionNoteChanged) renderAllMessages();
-      if (result?.sendModeChanged) syncSendButton();
+      if (result?.sendModeChanged || result?.doubleClickReplyChanged || result?.autoReplyOnBlurChanged) {
+        syncSendButton();
+      }
     });
   });
 
@@ -1276,15 +1302,28 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
     },
   });
 
-  sendButton.addEventListener('click', () => {
+  sendButton.addEventListener('click', (event) => {
+    if (
+      event.detail >= 2
+      && doubleClickReplyEnabled()
+      && sendModeValue() === 'manual'
+      && pendingReply
+      && !input.value.trim()
+    ) {
+      void requestAssistantResponse();
+      return;
+    }
     void send();
   });
-
+  plusButton.addEventListener('pointerdown', () => {
+    suppressBlurReplyUntil = Date.now() + 500;
+  });
   plusButton.addEventListener('click', () => {
     drawer.hidden = !drawer.hidden;
     chatPage.classList.toggle('is-drawer', !drawer.hidden);
     if (!drawer.hidden) {
       input.blur();
+      syncDrawerDots();
       viewport.sync();
       if (!viewport.keyboardHeight()) {
         chatPage.style.setProperty('--chat-keyboard-height', '300px');
@@ -1292,6 +1331,7 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
       window.setTimeout(scrollToBottom, 50);
     }
   });
+  drawerSwiper.addEventListener('scroll', syncDrawerDots, { passive: true });
 
   input.addEventListener('focus', () => {
     drawer.hidden = true;
@@ -1301,6 +1341,15 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
 
   input.addEventListener('blur', () => {
     viewport.sync();
+    if (
+      Date.now() >= suppressBlurReplyUntil
+      && autoReplyOnBlurEnabled()
+      && sendModeValue() === 'manual'
+      && pendingReply
+      && !busy
+    ) {
+      void requestAssistantResponse();
+    }
   });
 
   input.addEventListener('input', () => {

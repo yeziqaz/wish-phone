@@ -9,6 +9,7 @@ import {
   backupSummary,
   buildBackup,
   parseBackup,
+  tablesInFile,
 } from '../src/core/backup.ts';
 
 /* ==========================================================================
@@ -18,6 +19,7 @@ import {
    1. BACKUP_TABLES 和 db.ts 里的表对得上（少一张就是换设备后丢一类数据）
    2. 坏文件必须在「清库之前」就被拦住，不能清了一半才发现文件是坏的
    3. counts 永远现算，不信任文件里写的数字
+   4. 分模块（只导一部分表）时，没带走的表不能被当成「0 条」，也不能被当成缺表
    ========================================================================== */
 
 /** 造一份空的全表数据，再按需填几条 */
@@ -203,8 +205,10 @@ test('格式版本读不出来时被拦住', () => {
 
 test('更新版本的备份被拦住，并说明是哪个版本', () => {
   const raw = makeRaw();
-  raw.format = BACKUP_FORMAT + 1;
-  assert.throws(() => parseBackup(JSON.stringify(raw)), /更新版本.*格式 2/);
+  const newer = BACKUP_FORMAT + 1;
+  raw.format = newer;
+  // 断言里不能写死数字：BACKUP_FORMAT 以后还会涨
+  assert.throws(() => parseBackup(JSON.stringify(raw)), new RegExp(`更新版本.*格式 ${newer}`));
 });
 
 test('tables 不是对象时被拦住', () => {
@@ -240,6 +244,92 @@ test('空备份（每张表都是空列表）是合法的', () => {
   const file = parseBackup(JSON.stringify(buildBackup(makeTables(), 7)));
   assert.strictEqual(Object.keys(file.tables).length, 14);
   assert.strictEqual(backupSummary(file), '这份备份是空的');
+});
+
+/* -------------------------------------------------------------------------- */
+/* 分模块：只导一部分表                                                       */
+/* -------------------------------------------------------------------------- */
+
+test('只带一部分表时，没带走的表连 counts 的键都不出现', () => {
+  const file = buildBackup({ characters: [{ id: 'a' }], worlds: [] }, 7);
+  assert.deepStrictEqual(Object.keys(file.counts), ['characters', 'worlds']);
+  assert.strictEqual(file.counts.characters, 1);
+  // 关键：不能是 0。0 和「这张表没带走」是两件事，混了会让导入误清
+  assert.ok(!('moments' in file.counts));
+  assert.strictEqual(file.counts.moments, undefined);
+});
+
+test('只带一部分表的备份，用 require: [] 能原样解析回来', () => {
+  const before = buildBackup(
+    { characters: [{ id: 'a' }, { id: 'b' }], providers: [{ id: 'p' }] },
+    7,
+    1_700_000_000_000,
+  );
+  const after = parseBackup(JSON.stringify(before), { require: [] });
+  assert.deepStrictEqual(after.tables, before.tables);
+  assert.deepStrictEqual(after.counts, before.counts);
+  assert.strictEqual(Object.keys(after.tables).length, 2);
+});
+
+test('require: [] 时缺表不报错，也不会把缺的表补成空列表', () => {
+  const raw = makeRaw();
+  const tables = raw.tables as Record<string, unknown>;
+  delete tables.schemes;
+  delete tables.worldbooks;
+  const file = parseBackup(JSON.stringify(raw), { require: [] });
+  assert.ok(!('schemes' in file.tables));
+  assert.ok(!('worldbooks' in file.tables));
+});
+
+test('不传 require 时仍然要求 14 张全在（整体导入的老行为不变）', () => {
+  const raw = makeRaw();
+  delete (raw.tables as Record<string, unknown>).schemes;
+  assert.throws(() => parseBackup(JSON.stringify(raw)), /缺少这些数据/);
+});
+
+test('只要求其中一张时，缺别的表不报错，缺这张才报错', () => {
+  const raw = makeRaw();
+  const tables = raw.tables as Record<string, unknown>;
+  for (const name of [...BACKUP_TABLES]) delete tables[name];
+  tables.characters = [{ id: 'a' }];
+  // 只要角色 → 通过
+  assert.doesNotThrow(() => parseBackup(JSON.stringify(raw), { require: ['characters'] }));
+  // 同时要消息 → 报缺消息
+  assert.throws(
+    () => parseBackup(JSON.stringify(raw), { require: ['characters', 'messages'] }),
+    /缺少这些数据.*消息/,
+  );
+});
+
+test('一张表都没带（tables 是空对象）的文件被拒', () => {
+  const raw = makeRaw();
+  raw.tables = {};
+  assert.throws(() => parseBackup(JSON.stringify(raw), { require: [] }), /没有任何可导入的数据/);
+});
+
+test('tablesInFile 按 BACKUP_TABLES 的固定顺序列出文件里有哪些表', () => {
+  // 故意用「后→前」的顺序塞进去，出来还得是固定顺序
+  const file = buildBackup({ messages: [], characters: [], providers: [] }, 7);
+  assert.deepStrictEqual(tablesInFile(file), ['characters', 'messages', 'providers']);
+  assert.deepStrictEqual(tablesInFile(buildBackup({}, 7)), []);
+});
+
+test('摘要传了 only 就只数这几张表', () => {
+  const file = buildBackup(
+    makeTables({
+      characters: [{ id: 'a' }, { id: 'b' }],
+      messages: [{ id: 'm' }, { id: 'n' }, { id: 'o' }],
+      providers: [{ id: 'p' }],
+    }),
+    7,
+  );
+  assert.strictEqual(backupSummary(file), '角色 2 · 消息 3 · 服务商 1');
+  assert.strictEqual(backupSummary(file, ['characters']), '角色 2');
+  assert.strictEqual(backupSummary(file, ['characters', 'providers']), '角色 2 · 服务商 1');
+  // 勾了但没有内容的表不出现
+  assert.strictEqual(backupSummary(file, ['characters', 'moments']), '角色 2');
+  // 勾的表全空 → 跟整体为空一样给一句人话
+  assert.strictEqual(backupSummary(file, ['moments', 'schemes']), '这份备份是空的');
 });
 
 /* -------------------------------------------------------------------------- */

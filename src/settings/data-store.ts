@@ -1,6 +1,13 @@
 import { clearAll, createBackup, restoreBackup, stats } from '../core/db';
-import { backupFileName, backupSummary, parseBackup } from '../core/backup';
-import type { BackupFile } from '../core/backup';
+import {
+  BACKUP_TABLE_LABEL,
+  BACKUP_TABLES,
+  backupFileName,
+  backupSummary,
+  parseBackup,
+  tablesInFile,
+} from '../core/backup';
+import type { BackupFile, BackupTable } from '../core/backup';
 import { formatBytes, must, setText } from '../core/dom';
 import { line } from '../ui/icons';
 import './settings.css';
@@ -13,8 +20,10 @@ import './settings.css';
      2. 数据到底在哪（很多人以为是存在「我们服务器」上）
      3. 怎么把它带走 / 怎么清掉
 
-   导出 = 把 12 张表全读出来，写成一个 .json 文件交给浏览器下载。
-   导入 = 读文件、校验、二次确认，然后在一个事务里覆盖整个库。
+   导出 = 把勾上的表读出来，写成一个 .json 文件交给浏览器下载。
+          14 张可以只带走其中几张（分模块备份），文件里就只有那几张。
+   导入 = 读文件、校验、二次确认，然后**只覆盖勾上的那几张表**。
+          没勾的表一个字节都不动 —— 这是分模块备份的意义所在。
    ========================================================================== */
 
 function card(id: string, value: string, label: string): string {
@@ -23,6 +32,18 @@ function card(id: string, value: string, label: string): string {
       <div class="data-card__value tabular" id="${id}">${value}</div>
       <div class="data-card__label">${label}</div>
     </div>`;
+}
+
+/** 一张表一行：开关 + 名字。label 包着 input，点名字也能切 */
+function pickerItem(name: BackupTable, checked: boolean): string {
+  return `
+    <label class="data-picker__item">
+      <span class="switch">
+        <input type="checkbox" data-table="${name}"${checked ? ' checked' : ''}>
+        <span class="switch__track"></span>
+      </span>
+      <span class="data-picker__label">${BACKUP_TABLE_LABEL[name]}</span>
+    </label>`;
 }
 
 /** 把一段文字存成文件，交给浏览器下载 */
@@ -61,6 +82,22 @@ export async function mountDataStore(root: HTMLElement): Promise<void> {
         所有数据都存在<strong>这台设备的浏览器里</strong>，没有上传到任何服务器。
         换一台设备、或换一个浏览器，都看不到这里的数据。
       </p>
+
+      <section class="data-picker">
+        <div class="data-picker__head">
+          <h2 class="data-picker__title">要处理的数据</h2>
+          <div class="data-picker__tools">
+            <button class="btn btn--ghost btn--sm jelly" type="button" id="pick-all">全选</button>
+            <button class="btn btn--ghost btn--sm jelly" type="button" id="pick-none">全不选</button>
+          </div>
+        </div>
+        <div class="data-picker__grid">
+          ${BACKUP_TABLES.map((name) => pickerItem(name, true)).join('')}
+        </div>
+        <p class="data-picker__hint" id="pick-hint">
+          导出只带走勾上的那几张；导入只覆盖勾上的那几张，其余数据一个字节都不动。
+        </p>
+      </section>
 
       <div class="row-actions row-actions--main">
         <button class="btn btn--primary jelly" type="button" id="export-btn">
@@ -116,6 +153,30 @@ export async function mountDataStore(root: HTMLElement): Promise<void> {
   const wipeButton = must<HTMLButtonElement>(root, '#wipe-btn');
   const wipeResult = must<HTMLElement>(root, '#wipe-result');
 
+  const pickAll = must<HTMLButtonElement>(root, '#pick-all');
+  const pickNone = must<HTMLButtonElement>(root, '#pick-none');
+  const pickHint = must<HTMLElement>(root, '#pick-hint');
+  const pickerInputs = Array.from(root.querySelectorAll<HTMLInputElement>('[data-table]'));
+
+  /** 当前勾上的表，顺序按 BACKUP_TABLES（也就是渲染顺序），与用户点选先后无关 */
+  const selectedTables = (): BackupTable[] =>
+    pickerInputs
+      .filter((input) => input.checked)
+      .map((input) => input.dataset.table as BackupTable);
+
+  const updatePickHint = (): void => {
+    const picked = selectedTables().length;
+    pickHint.textContent =
+      picked === 0
+        ? '现在一个都没勾，导出和导入都按不下去。'
+        : `已选 ${picked} / ${BACKUP_TABLES.length} 项。导出只带走勾上的；导入只覆盖勾上的，其余不动。`;
+  };
+
+  const setAllPicked = (checked: boolean): void => {
+    for (const input of pickerInputs) input.checked = checked;
+    updatePickHint();
+  };
+
   /** 一次待确认的导入 */
   let pending: BackupFile | null = null;
 
@@ -140,11 +201,27 @@ export async function mountDataStore(root: HTMLElement): Promise<void> {
     setText(must<HTMLElement>(root, '#stat-providers'), String(next.providers));
   };
 
+  pickAll.addEventListener('click', () => setAllPicked(true));
+  pickNone.addEventListener('click', () => setAllPicked(false));
+
+  // 勾选变了就更新提示；用事件委托，14 个开关只挂一个监听
+  root.addEventListener('change', (event) => {
+    const target = event.target;
+    if (target instanceof HTMLInputElement && target.dataset.table) updatePickHint();
+  });
+
+  updatePickHint();
+
   exportButton.addEventListener('click', () => {
     void (async () => {
+      const names = selectedTables();
+      if (names.length === 0) {
+        showResult('先在上面勾上要导出的数据。', false);
+        return;
+      }
       exportButton.disabled = true;
       try {
-        const file = await createBackup();
+        const file = await createBackup(names);
         downloadText(backupFileName(), JSON.stringify(file, null, 2));
         showResult(`已导出：${backupSummary(file)}`, true);
       } catch (error) {
@@ -168,9 +245,17 @@ export async function mountDataStore(root: HTMLElement): Promise<void> {
       if (!picked) return;
       try {
         const text = await picked.text();
-        const file = parseBackup(text);
+        // 分模块导入：文件里本来就可能只有几张表，所以不要求 14 张全在
+        const file = parseBackup(text, { require: [] });
         pending = file;
-        summary.textContent = `这份备份里有：${backupSummary(file)}。导入会覆盖现有全部数据，确定？`;
+        // 勾选状态跟着文件走：文件里没有的表，勾上也导不进去
+        const inFile = tablesInFile(file);
+        for (const input of pickerInputs) {
+          input.checked = inFile.includes(input.dataset.table as BackupTable);
+        }
+        updatePickHint();
+        const names = selectedTables();
+        summary.textContent = `这份备份里有：${backupSummary(file, names)}。导入只会覆盖勾上的这 ${names.length} 项，其余数据不动，确定？`;
         confirmBox.hidden = false;
         confirmActions.hidden = false;
         backupResult.textContent = '';
@@ -192,13 +277,18 @@ export async function mountDataStore(root: HTMLElement): Promise<void> {
     void (async () => {
       const file = pending;
       if (!file) return;
+      const names = selectedTables();
+      if (names.length === 0) {
+        showResult('先在上面勾上要导入的数据。', false);
+        return;
+      }
       doButton.disabled = true;
       cancelButton.disabled = true;
       try {
-        await restoreBackup(file);
+        await restoreBackup(file, names);
         hideConfirm();
         await refreshCards();
-        showResult(`已导入：${backupSummary(file)}`, true);
+        showResult(`已导入：${backupSummary(file, names)}`, true);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         showResult(`导入出错：${message}`, false);

@@ -68,6 +68,58 @@
   color: var(--ink);
 }
 
+/* ---------- 备份范围勾选（分模块导出 / 导入） ----------
+   一行两项，靠 .switch 自带的那套开关（ui.css），这里只负责排版。
+   触控区靠 .data-picker__item 的 min-height 撑到 --tap-min；
+   .switch input 的 inset 再把可点范围扩到 44×44（宪法 §3.6）。 */
+.data-picker {
+  margin-bottom: var(--sp-5);
+  padding: var(--sp-4);
+  background: var(--surface);
+  border: var(--border-w) solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.data-picker__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+}
+.data-picker__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-semibold);
+}
+/* 全选 / 全不选只是辅助动作，不跟主按钮抢视觉重量 */
+.data-picker__tools {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--sp-1);
+}
+.data-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0 var(--sp-3);
+}
+.data-picker__item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--tap-min);
+  cursor: pointer;
+}
+.data-picker__label {
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+.data-picker__hint {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-caption);
+  line-height: 1.5;
+  color: var(--ink-3);
+}
 /* 二次确认：输入关键词才能按下去 */
 .confirm-row {
   display: flex;

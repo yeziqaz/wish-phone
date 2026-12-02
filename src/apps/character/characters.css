@@ -728,8 +728,9 @@
   margin-left: 0;
 }
 
-/* 内置角色（wuli）的只读提示 + 重装入口。
-   不做横幅、不用底色 —— 它是告知，不是警告。 */
+/* 内置角色（wuli）的说明 + 操作区。
+   不做横幅、不用底色 —— 它是告知，不是警告。
+   2026-12-02 起这张卡可编辑，所以块里多了「和 TA 聊天」「恢复默认设定」两个按钮。 */
 .dossier__builtin {
   margin: var(--sp-3) var(--sp-5) 0;
   display: flex;
@@ -737,14 +738,19 @@
   align-items: flex-start;
   gap: var(--sp-2);
 }
-
 .dossier__builtin-text {
   margin: 0;
   font-size: var(--fs-caption);
   line-height: 1.5;
   color: var(--ink-4);
 }
-
+/* 两个次要按钮横排。窄屏放不下就换行，不要挤压文字 */
+.dossier__builtin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  width: 100%;
+}
 /* 重装按钮 44 高，横排不抢眼 */
 .dossier__builtin .btn {
   min-height: 44px;

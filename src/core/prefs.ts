@@ -25,6 +25,10 @@ export const SHOW_ACTION_NOTE_KEY = 'showActionNote';
  */
 export const SEND_MODE_KEY = 'sendMode';
 export type SendMode = 'auto' | 'manual';
+/** 双击发送按钮快速请求回复（默认关闭） */
+export const DOUBLE_CLICK_REPLY_KEY = 'doubleClickReply';
+/** 输入框失焦/键盘收起时自动请求回复（默认关闭） */
+export const AUTO_REPLY_ON_BLUR_KEY = 'autoReplyOnBlur';
 
 /**
  * 「我」的身份 —— 用户在聊天里叫什么、长什么样。
@@ -74,6 +78,8 @@ let statusBar: boolean | null = null;
 let actionNote: boolean | null = null;
 /** 发消息模式。null = 还没加载完，按 auto 算 */
 let sendMode: SendMode | null = null;
+let doubleClickReply = false;
+let autoReplyOnBlur = false;
 
 /** 用户身份。空字符串 = 没设过，界面用「我」兜底 */
 let userName = '';
@@ -97,6 +103,8 @@ export async function loadPrefs(): Promise<void> {
     balanceValue,
     modeValue,
     placementValue,
+    doubleClickValue,
+    autoReplyValue,
   ] = await Promise.all([
     getSetting<boolean>(SHOW_STATUS_BAR_KEY),
     getSetting<boolean>(SHOW_ACTION_NOTE_KEY),
@@ -107,6 +115,8 @@ export async function loadPrefs(): Promise<void> {
     getSetting<number>(WALLET_BALANCE_KEY),
     getSetting<string>(SEND_MODE_KEY),
     getSetting<string>(DESKTOP_PLACEMENT_KEY),
+    getSetting<boolean>(DOUBLE_CLICK_REPLY_KEY),
+    getSetting<boolean>(AUTO_REPLY_ON_BLUR_KEY),
   ]);
   // 顶栏：没表态时开（没存过不该「悄悄关掉」）
   statusBar = barValue !== false;
@@ -114,6 +124,8 @@ export async function loadPrefs(): Promise<void> {
   actionNote = noteValue === true;
   // 发送模式：没表态时 auto —— 老用户升级后手感不能变
   sendMode = modeValue === 'manual' ? 'manual' : 'auto';
+  doubleClickReply = doubleClickValue === true;
+  autoReplyOnBlur = autoReplyValue === true;
   userName = typeof nameValue === 'string' ? nameValue : '';
   userAvatar = typeof avatarValue === 'string' ? avatarValue : '';
   userSignature = typeof signatureValue === 'string' ? signatureValue : '';
@@ -170,6 +182,18 @@ export function sendModeValue(): SendMode {
 export function setSendMode(mode: SendMode): void {
   sendMode = mode;
   void setSetting(SEND_MODE_KEY, mode);
+  emit();
+}
+export function doubleClickReplyEnabled(): boolean { return doubleClickReply; }
+export function setDoubleClickReplyEnabled(on: boolean): void {
+  doubleClickReply = on;
+  void setSetting(DOUBLE_CLICK_REPLY_KEY, on);
+  emit();
+}
+export function autoReplyOnBlurEnabled(): boolean { return autoReplyOnBlur; }
+export function setAutoReplyOnBlurEnabled(on: boolean): void {
+  autoReplyOnBlur = on;
+  void setSetting(AUTO_REPLY_ON_BLUR_KEY, on);
   emit();
 }
 

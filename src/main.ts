@@ -17,6 +17,7 @@ import { mountChatHome } from './apps/chat/home/chat-home';
 import { mountFavoritesView } from './apps/chat/home/favorites-view';
 import { mountProfileView } from './apps/chat/home/profile-view';
 import { mountChat } from './apps/chat/room/room';
+import { mountRoomMenuPage } from './apps/chat/room/room-menu-page';
 import { mountWorldEdit } from './settings/worlds/world-edit';
 import { mountLoreList } from './settings/lore/lore-list';
 import { mountLoreEdit } from './settings/lore/lore-edit';
@@ -56,38 +57,66 @@ function mountPlaceholder(title: string): void {
     </div>`;
 }
 
+/* ==========================================================================
+   第三参是「上一层」，给 back() 用（见 src/core/router.ts 的 back）。
+   只在「刷新过 / 直接打开链接」时才生效 —— 那时浏览器的历史里没有我们的
+   上一页，靠它退到逻辑上的上一层，而不是被甩回桌面。
+
+   不带这个参数的页面，back() 只能回桌面。所以深层页一定要写。
+   ========================================================================== */
+
 route('/desktop', () => mountDesktop(app));
-route('/character', () => void mountCharacterList(app));
+route('/character', () => void mountCharacterList(app), HOME);
 // 注意：'/character/new' 必须排在 '/character/:id' 前面，否则 new 会被当成 id
-route('/character/new', () => void mountCharacterEdit(app, 'new'));
-route('/character/:id', ({ params, query }) =>
-  void mountCharacterEdit(app, params.id ?? '', { back: query.get('back') ?? undefined }),
+route('/character/new', () => void mountCharacterEdit(app, 'new'), '/character');
+route(
+  '/character/:id',
+  ({ params, query }) =>
+    void mountCharacterEdit(app, params.id ?? '', { back: query.get('back') ?? undefined }),
+  /* 从聊天室的「···」进来时带了 ?back=/chat/xxx，回那里；否则回角色卡列表。
+     只认站内路径，别让外链混进来（character-edit 里也校验了一遍）。 */
+  ({ query }) => {
+    const back = query.get('back');
+    return back && back.startsWith('/') && !back.startsWith('//') ? back : '/character';
+  },
 );
-route('/chat', () => void mountChatHome(app));
+route('/chat', () => void mountChatHome(app), HOME);
 // 注意：'/chat/favorites' 必须排在 '/chat/:id' 前面，否则 favorites 会被当成 id
-route('/chat/favorites', () => void mountFavoritesView(app));
+route('/chat/favorites', () => void mountFavoritesView(app), '/chat');
 // 注意：'/chat/:id/profile' 必须排在 '/chat/:id' 前面。
 // 路由正则的动态段是 ([^/]+)，不会跨 '/'，所以两条其实不会互相吃掉；
 // 但顺序先具体后通配是这个仓库一贯的写法，别改回去。
-route('/chat/:id/profile', ({ params }) =>
-  void mountProfileView(app, params.id ?? ''),
+route(
+  '/chat/:id/profile',
+  ({ params }) => void mountProfileView(app, params.id ?? ''),
+  '/chat/:id',
 );
-route('/chat/:id', ({ params }) => mountChat(app, params.id ?? ''));
-route('/help', () => mountPlaceholder('帮助'));
+// 注意：'/chat/:id/menu' 同样必须排在 '/chat/:id' 前面，理由同上
+route(
+  '/chat/:id/menu',
+  ({ params }) => void mountRoomMenuPage(app, params.id ?? ''),
+  '/chat/:id',
+);
+route('/chat/:id', ({ params }) => mountChat(app, params.id ?? ''), '/chat');
+route('/help', () => mountPlaceholder('帮助'), HOME);
 
-route('/settings', () => void mountSettings(app));
-route('/settings/data', () => void mountDataStore(app));
-route('/world/new', () => void mountWorldEdit(app, 'new'));
-route('/world/:id', ({ params }) => void mountWorldEdit(app, params.id ?? ''));
-route('/settings/lore', () => void mountLoreList(app));
-route('/settings/lore/:id', ({ params }) => mountLoreEdit(app, params.id ?? ''));
-route('/toolbox', ({ query }) => void mountApiPage(app, query.get('tab')));
-route('/toolbox/site/:id', ({ params }) => void mountSiteDetail(app, params.id ?? ''));
-route('/toolbox/roles', ({ query }) => {
-  const roleId = query.get('role');
-  if (roleId) void mountRoleDetail(app, roleId);
-  else void mountRoleList(app);
-});
+route('/settings', () => void mountSettings(app), HOME);
+route('/settings/data', () => void mountDataStore(app), '/settings');
+route('/world/new', () => void mountWorldEdit(app, 'new'), '/character');
+route('/world/:id', ({ params }) => void mountWorldEdit(app, params.id ?? ''), '/character');
+route('/settings/lore', () => void mountLoreList(app), '/settings');
+route('/settings/lore/:id', ({ params }) => mountLoreEdit(app, params.id ?? ''), '/settings/lore');
+route('/toolbox', ({ query }) => void mountApiPage(app, query.get('tab')), HOME);
+route('/toolbox/site/:id', ({ params }) => void mountSiteDetail(app, params.id ?? ''), '/toolbox');
+route(
+  '/toolbox/roles',
+  ({ query }) => {
+    const roleId = query.get('role');
+    if (roleId) void mountRoleDetail(app, roleId);
+    else void mountRoleList(app);
+  },
+  '/toolbox',
+);
 
 // 全局事件委托：绑在挂载点上，页面怎么换都不用重新绑
 app.addEventListener('click', (e) => {

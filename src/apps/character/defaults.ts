@@ -53,6 +53,35 @@ const WULI_CARD_VERSION = 2;
 const WULI_GREETING_VERSION_KEY = 'wuliGreetingVersion';
 const WULI_GREETING_VERSION = 2;
 
+/**
+ * 「用户自己改过 wuli 的卡」的标记。
+ *
+ * 为什么需要：卡一旦可编辑（用户 2026-12-02 的要求），迁移就不再是
+ * 「从旧默认值换成新默认值」这么单纯了 —— 它可能把用户刚写好的设定
+ * 换成出厂文案。所以只要用户保存过一次，两处迁移都必须让路。
+ *
+ * 语义约定：
+ *   false / 未设置 → 卡还是出厂的，版本升级可以覆盖（老用户照旧升级）
+ *   true           → 用户动过，除非用户自己点「恢复默认设定」，否则一律不覆盖
+ */
+const WULI_EDITED_KEY = 'wuliEdited';
+
+/**
+ * 记下「用户动过这张卡」。
+ *
+ * 由角色档案页在保存成功后调用。写进去之后，版本迁移就再也不碰这张卡，
+ * 直到用户自己点「恢复默认设定」。
+ */
+export async function markWuliEdited(): Promise<void> {
+  await setSetting(WULI_EDITED_KEY, true);
+}
+
+/** 用户是否自己改过 wuli 的卡 */
+async function wuliEdited(): Promise<boolean> {
+  const edited = await getSetting<boolean>(WULI_EDITED_KEY);
+  return edited === true;
+}
+
 function wuliCard(): Character {
   const text = wuliCardText();
   return {
@@ -76,7 +105,12 @@ function wuliCard(): Character {
 async function migrateWuliCard(): Promise<void> {
   const version = await getSetting<number>(WULI_CARD_VERSION_KEY);
   if (typeof version === 'number' && version >= WULI_CARD_VERSION) return;
-
+  // 用户自己改过这张卡：一个字都不动。只把版本号记上，
+  // 免得每次启动都重新判一次（恢复默认时会把它清掉，见 forceReapplyBuiltins）
+  if (await wuliEdited()) {
+    await setSetting(WULI_CARD_VERSION_KEY, WULI_CARD_VERSION);
+    return;
+  }
   const characters = await listCharacters();
   const existing = characters.find((c) => c.id === 'wuli' && c.builtin === true);
 
@@ -106,7 +140,11 @@ async function migrateWuliCard(): Promise<void> {
 async function migrateWuliGreeting(): Promise<void> {
   const version = await getSetting<number>(WULI_GREETING_VERSION_KEY);
   if (typeof version === 'number' && version >= WULI_GREETING_VERSION) return;
-
+  // 用户改过卡就不动开场白：他可能顺手把第一句问候也重写了
+  if (await wuliEdited()) {
+    await setSetting(WULI_GREETING_VERSION_KEY, WULI_GREETING_VERSION);
+    return;
+  }
   const fresh = wuliCardText().firstMes;
   const conversations = await listConversations('wuli');
 
@@ -155,6 +193,9 @@ async function seed(): Promise<void> {
  * 入口在角色档案页（内置角色那张卡的「重装最新设定」）。
  */
 export async function forceReapplyBuiltins(): Promise<void> {
+  // 「恢复默认设定」是用户明确点的，语义就是「覆盖我改的东西」，
+  // 所以先把「改过」标记清掉，否则两个迁移会让路、按钮点了没反应。
+  await setSetting(WULI_EDITED_KEY, false);
   await setSetting(WULI_CARD_VERSION_KEY, 0);
   await setSetting(WULI_GREETING_VERSION_KEY, 0);
   await migrateWuliCard();
