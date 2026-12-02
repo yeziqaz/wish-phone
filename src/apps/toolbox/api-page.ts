@@ -331,7 +331,7 @@ export async function mountApiPage(
           <span class="api-preset__icon">${line('provider', 18)}</span>
           <span class="api-preset__text">
             <span class="api-preset__title">常见接口</span>
-            <span class="api-preset__sub">OpenAI、DeepSeek、通义千问… 点一下把地址填好</span>
+            <span class="api-preset__sub">选择服务商，填入自己的 Key</span>
           </span>
           <span class="api-preset__chev">${line('chevron', 18)}</span>
         </button>
@@ -340,21 +340,33 @@ export async function mountApiPage(
             (group) => `
             <div class="api-preset__group">
               <p class="api-preset__label">${esc(group.label)}</p>
-              <div class="api-preset__pills">
+              <div class="api-preset__list">
                 ${group.items
-                  .map(
-                    (item) => `
+                  .map((item) => {
+                    const endpoint = item.url.replace(/^https?:\/\//, '');
+                    const status = item.protocol === 'openai' ? 'OpenAI 兼容' : '原生 · 暂未接入调用';
+                    return `
                   <button
-                    class="api-preset__item jelly"
+                    class="api-preset__item"
                     type="button"
                     data-preset="${esc(item.id)}"
-                  >${esc(item.name)}</button>`,
-                  )
+                    aria-label="${esc(`${item.name}，${endpoint}，${status}`)}"
+                  >
+                    <span class="api-preset__item-text">
+                      <span class="api-preset__item-meta">
+                        <span class="api-preset__item-name">${esc(item.name)}</span>
+                        <span class="api-preset__item-status">${esc(status)}</span>
+                      </span>
+                      <span class="api-preset__item-endpoint" title="${esc(item.url)}">${esc(endpoint)}</span>
+                    </span>
+                    <span class="api-preset__item-chev" aria-hidden="true">${line('chevron', 18)}</span>
+                  </button>`;
+                  })
                   .join('')}
               </div>
             </div>`,
           ).join('')}
-          <p class="field__note">预设只替你填地址和类型，Key 还是得自己粘 —— 我们不碰你的密钥。</p>
+          <p class="field__note">选好后确认地址并填写 Key，保存后再测试连接。</p>
         </div>
       </section>
 

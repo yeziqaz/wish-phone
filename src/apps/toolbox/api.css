@@ -2032,42 +2032,87 @@
 .api-preset__body {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-3);
-  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  gap: var(--sp-6);
+  padding: var(--sp-4);
   border-top: var(--border-w) solid var(--line);
 }
 .api-preset__body[hidden] {
   display: none;
 }
-.api-preset__group {
+.api-preset__group,
+.api-preset__list {
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
+  min-width: 0;
 }
 .api-preset__label {
   margin: 0;
-  font-size: var(--fs-caption);
-  color: var(--ink-4);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--ink-2);
   line-height: var(--lh-tight);
-}
-.api-preset__pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
 }
 .api-preset__item {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  min-height: var(--tap-min);
-  padding: 0 var(--sp-4);
-  border: var(--border-w) solid var(--line-strong);
-  border-radius: var(--radius-full);
-  background: var(--surface);
-  color: var(--ink-2);
-  font-size: var(--fs-sm);
-  line-height: var(--lh-tight);
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: 60px;
+  padding: var(--sp-2) 0;
+  border: 0;
+  border-bottom: var(--border-w) solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
   cursor: pointer;
+}
+.api-preset__item:last-child {
+  border-bottom: 0;
+}
+.api-preset__item:active {
+  background: var(--surface-2);
+}
+.api-preset__item:focus-visible {
+  outline-offset: -2px;
+}
+.api-preset__item-text {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+}
+.api-preset__item-name {
+  color: var(--ink);
+  font-size: var(--fs-base);
+  font-weight: var(--fw-medium);
+  overflow-wrap: anywhere;
+}
+.api-preset__item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: var(--sp-2);
+}
+.api-preset__item-endpoint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
+.api-preset__item-status {
+  font-size: var(--fs-caption);
+  color: var(--ink-3);
+}
+.api-preset__item-chev {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--ink-3);
 }
 @media (hover: hover) {
   .api-stat:hover {
@@ -2082,8 +2127,7 @@
     background: var(--surface-2);
   }
   .api-preset__item:hover {
-    border-color: var(--ink-3);
-    color: var(--ink);
+    background: var(--surface-2);
   }
   .api-pill:hover {
     border-color: var(--ink-3);
