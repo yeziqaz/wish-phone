@@ -103,6 +103,17 @@ src/
 
 **改之前先在这里找，不要靠 grep 全项目。**
 
+**内置角色 wuli 的卡是可编辑的，这是定案，不是临时妥协。**
+用户能像改普通角色一样改它的全部文字字段（名字 / 人设 / 场景 / 开场白 / 说话示范 / 性格维度），
+保存即生效。三处保障保证它不会退化成「改了就被覆盖」：
+
+1. `builtin: true` 标记保留 → 内置助手的提示词与分段策略照旧走内置那套，不受文字改动影响；
+2. 保存后写 `wuliEdited` 标记（`defaults.ts`）→ 之后 `migrateWuliCard` / `migrateWuliGreeting` 一律让路，
+   代价是**以后改 wuli 默认人设，老用户不会自动拿到**，这是有意接受的；
+3. 想回出厂：角色档案页的「恢复默认设定」走 `forceReapplyBuiltins()`，清标记 + 重跑迁移。
+
+因此**不要**再给这张卡加只读限制。
+
 ### 聊天这块
 
 | 想改的东西 | 去这个文件 |
@@ -142,7 +153,7 @@ src/
 | 锁屏 | `shell/lockscreen.ts` |
 | 状态栏（信号/WiFi/电量） | `shell/desktop.ts` 顶部 |
 | 角色卡列表、编辑、导入 | `apps/character/` |
-| wuli 那张内置卡 | `apps/character/wuli-card.ts`（只读，改之前问） |
+| wuli 那张内置卡 | `apps/character/wuli-card.ts`（**可编辑**，和普通角色卡同等对待；用户改过后打上 `wuliEdited` 标记，此后版本迁移不再覆盖） |
 | 设置首页目录 | `settings/settings.ts` |
 | 数据导出 / 导入 / 清空 | `settings/data-store.ts` |
 | 世界书 / 记忆条目 | `settings/worlds/`、`settings/lore/` |
@@ -245,6 +256,9 @@ Key 只从本地存储读、只放 `Authorization` 头。网络请求必须带 `
 4. **必须给出验证方法**：用户怎么在手机上确认这件事成了。
 5. **不许范围外重构**：发现问题可以**列出来**，但不许顺手改。
 6. **不许整页 `innerHTML` 重渲染** —— 会毁掉果冻动画、输入框焦点和滚动位置。输入框永远不许被重建。
+   全仓唯一允许的 `location.reload()` 在 `apps/character/character-edit.ts` 的「恢复默认设定」之后：
+   那里必须让所有派生状态（头像、性格维度、分段策略）从库里重读一遍，局部重绘保证不了。
+   除这个入口，新增任何 `location.reload()` 都要先问。
 7. **不许 `transition: all`**，不许给所有元素常开 `will-change`（会爆显存，低端机直接卡死）。
 
 ---
