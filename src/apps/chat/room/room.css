@@ -136,6 +136,9 @@
 
 /* 微信风格胶囊时间戳 */
 .chat-time {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
   margin: var(--sp-2) auto;
   padding: 2px 10px;
   font-size: var(--fs-caption);
@@ -403,7 +406,7 @@
 
 /* 面板与最近一次软键盘等高；键盘退场时减去其尚占用的可视区域。 */
 .chat-page.is-drawer .chat-drawer {
-  height: max(180px, calc(var(--chat-keyboard-height, 280px) - var(--chat-keyboard-overlap, 0px)));
+  height: max(180px, calc(var(--chat-keyboard-height, 300px) - var(--chat-keyboard-overlap, 0px)));
   flex-shrink: 0;
   box-sizing: border-box;
 }

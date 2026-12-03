@@ -1,8 +1,8 @@
 import { getCharacter } from '../../../core/db';
 import { esc } from '../../../core/dom';
 import { line } from '../../../ui/icons';
-import { openBeautyPanel } from '../beauty/editor/panel';
 import { openChatSettings } from './settings';
+import { openBeautyPanel } from '../beauty/editor/panel';
 import './room.css';
 /* ==========================================================================
    聊天室菜单页（/chat/:id/menu）
@@ -60,10 +60,7 @@ export async function mountRoomMenuPage(root: HTMLElement, characterId: string):
         </button>
         <button class="room-menu-page__row" type="button" id="room-menu-settings">
           <span class="room-menu__icon">${line('wand', 20)}</span>
-          <span class="room-menu__text">
-            <span class="room-menu__title">聊天设置</span>
-            <span class="room-menu__sub">发送方式、动作描写</span>
-          </span>
+          <span class="room-menu__text"><span class="room-menu__title">聊天设置</span><span class="room-menu__sub">发送方式、动作描写</span></span>
           <span class="room-menu-page__chevron">${line('chevron', 16)}</span>
         </button>
       </section>
@@ -71,6 +68,12 @@ export async function mountRoomMenuPage(root: HTMLElement, characterId: string):
         美化和聊天设置只影响这一间聊天室；角色档案改的是角色本身，所有会话都会跟着变。
       </p>
     </div>`;
+  root.querySelector<HTMLElement>('#room-menu-settings')?.addEventListener('click', () => {
+    void openChatSettings({ onOpenBeauty: () => openBeauty() }).then(result => {
+      if (result?.actionNoteChanged) window.dispatchEvent(new Event('wish-chat-action-note-changed'));
+      if (result?.sendModeChanged || result?.autoReplyOnBlurChanged) window.dispatchEvent(new Event('wish-chat-send-mode-changed'));
+    });
+  });
   /** 打开美化。作用域是 room，只改这一个角色那套配置 */
   const openBeauty = (): void => {
     void openBeautyPanel({
@@ -84,9 +87,5 @@ export async function mountRoomMenuPage(root: HTMLElement, characterId: string):
   };
   root.querySelector<HTMLElement>('#room-menu-beauty')?.addEventListener('click', () => {
     openBeauty();
-  });
-  root.querySelector<HTMLElement>('#room-menu-settings')?.addEventListener('click', () => {
-    // 设置面板里也有一个「聊天美化」入口，指向同一个函数，免得两处各写一遍
-    void openChatSettings({ onOpenBeauty: () => openBeauty() });
   });
 }

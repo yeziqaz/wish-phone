@@ -40,9 +40,9 @@ import { splitIntoBubbles, splitOptionsFor } from './split';
 import { payContentText, payInfoOf, payKindLabel, withPayStatus, type PayInfo, type PayKind } from './pay';
 import { openPayPanel } from './pay-panel';
 import { payRowHTML } from './pay-bubble';
-import { openChatSettings } from './settings';
 
 import { syncThemeColorFromTop } from '../../../ui/theme-color';
+import { openChatSettings } from './settings';
 import { avatarDecorOf } from '../beauty/render';
 import { beautyVariables } from '../beauty/css';
 import { activeScheme, adoptLegacyFrame, loadAssets, loadBeauty } from '../beauty/store';
@@ -317,6 +317,10 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
               <button class="drawer-item" type="button" id="drawer-redpacket">
                 <span class="drawer-item__icon">${line('heart', 20)}</span>
                 <span class="drawer-item__label">红包</span>
+              </button>
+              <button class="drawer-item" type="button" id="drawer-beauty">
+                <span class="drawer-item__icon">${line('sparkle', 20)}</span>
+                <span class="drawer-item__label">聊天室美化</span>
               </button>
               <button class="drawer-item" type="button" data-go="/character/${esc(character.id)}?back=%2Fchat%2F${esc(character.id)}">
                 <span class="drawer-item__icon">${line('pencil', 20)}</span>
@@ -1006,16 +1010,16 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
     });
   };
 
-  /* 右上角「···」：进独立的聊天室菜单页（/chat/:id/menu）。
-     以前是底部弹层，2026-12-01 用户要求改成完整页面，
-     因为弹层里放不下「角色档案 / 美化 / 设置」这一整套东西。 */
+  const onActionNoteChanged = (): void => renderAllMessages();
+  const onSendModeChanged = (): void => syncSendButton();
+  window.addEventListener('wish-chat-action-note-changed', onActionNoteChanged);
+  window.addEventListener('wish-chat-send-mode-changed', onSendModeChanged);
+
+  /* 右上角「···」进入独立菜单页，返回仍回当前聊天室。 */
   moreBtn.addEventListener('click', () => {
     navigate(`/chat/${encodeURIComponent(character.id)}/menu`);
   });
 
-  /* 聊天美化：全屏面板。
-     它是独立的库里的一份配置，改完直接重画消息流 ——
-     头像装饰和气泡样式都是生成 HTML 时算进去的。 */
   root.querySelector('#drawer-beauty')?.addEventListener('click', () => {
     drawer.hidden = true;
     chatPage.classList.remove('is-drawer');
@@ -1030,13 +1034,9 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
     void openChatSettings({
       onOpenBeauty: () => openBeauty(),
       onActionNoteChange: () => renderAllMessages(),
-    }).then((result) => {
-      if (result?.actionNoteChanged) renderAllMessages();
-      if (result?.sendModeChanged || result?.autoReplyOnBlurChanged) {
-        syncSendButton();
-      }
     });
   });
+
 
   /**
    * 给用户写的每条选择器加前缀。
@@ -1376,6 +1376,8 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
 
   // 路由切走时把视口的监听和定时器一起收掉（它们不全在本模块里）
   return () => {
+    window.removeEventListener('wish-chat-action-note-changed', onActionNoteChanged);
+    window.removeEventListener('wish-chat-send-mode-changed', onSendModeChanged);
     viewport.dispose();
     // 头像那一下的延时器也得撤，否则切走 260ms 后还会把人拽到资料页
     if (avatarTapTimer !== null) {

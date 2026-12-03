@@ -97,12 +97,11 @@ export function installLongPress(deps: LongPressDeps): void {
         { id: 'fav', label: '收藏', icon: line('heart', 17) },
         { id: 'multi', label: '多选', icon: line('check', 17) },
       );
-      if (isAssistant) {
-        items.push({ id: 'del', label: '删除', icon: line('trash', 17), danger: true });
-      } else {
+      if (!isAssistant) {
         items.push(
-          { id: 'edit', label: '回退编辑', icon: line('pencil', 17), danger: true },
+          { id: 'edit', label: '编辑', icon: line('pencil', 17) },
           { id: 'undo', label: '撤销', icon: line('back', 17) },
+          { id: 'del', label: '删除', icon: line('trash', 17), danger: true },
         );
       }
 

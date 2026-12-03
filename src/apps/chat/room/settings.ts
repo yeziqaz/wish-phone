@@ -135,6 +135,7 @@ export function openChatSettings(config: ChatSettingsConfig): Promise<ChatSettin
       ?.addEventListener('change', (event) => {
         setActionNoteVisible((event.target as HTMLInputElement).checked);
         actionNoteChanged = true;
+        window.dispatchEvent(new Event('wish-chat-action-note-changed'));
       });
 
     root
@@ -142,12 +143,14 @@ export function openChatSettings(config: ChatSettingsConfig): Promise<ChatSettin
       ?.addEventListener('change', (event) => {
         setSendMode((event.target as HTMLInputElement).checked ? 'manual' : 'auto');
         sendModeChanged = true;
+        window.dispatchEvent(new Event('wish-chat-send-mode-changed'));
       });
     root
       .querySelector<HTMLInputElement>('#cs-auto-blur')
       ?.addEventListener('change', (event) => {
         setAutoReplyOnBlurEnabled((event.target as HTMLInputElement).checked);
         autoReplyOnBlurChanged = true;
+        window.dispatchEvent(new Event('wish-chat-send-mode-changed'));
       });
     document.addEventListener('keydown', onKey);
     document.body.appendChild(root);
