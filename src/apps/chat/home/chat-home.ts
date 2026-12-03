@@ -374,7 +374,8 @@ export async function mountChatHome(root: HTMLElement): Promise<void> {
 
   paint(active);
 
-  root.addEventListener('click', (event) => {
+  // 路由会复用 root；把委托绑在本次挂载创建的外壳上。
+  chatapp?.addEventListener('click', (event) => {
     const target = event.target as HTMLElement;
 
     // 顶栏返回：非「消息」板块先回到「消息」，已在「消息」才返回桌面

@@ -332,9 +332,12 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
                 <span class="drawer-item__icon">${line('sparkle', 20)}</span>
                 <span class="drawer-item__label">聊天设置</span>
               </button>
-
+            </div>
           </div>
-
+          <div class="chat-drawer-dots" id="chat-drawer-dots" aria-hidden="true">
+            <span class="chat-drawer-dot is-active"></span>
+            <span class="chat-drawer-dot"></span>
+          </div>
         </div>
       </footer>
     </div>`;

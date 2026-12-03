@@ -209,7 +209,31 @@ export function openSiteEditor(options: EditorOptions): void {
     <div class="api-editor__list" data-list>
       ${presets ? `<section class="api-preset">
         <h3 class="api-preset__title">常见接口</h3>
-        ${PRESET_GROUPS.map((group) => `<div class="api-preset__group"><p class="api-preset__label">${esc(group.label)}</p><div class="api-preset__list">${group.items.map((preset) => { const endpoint = preset.url.replace(/^https?:\/\//, ''); const status = preset.protocol === 'openai' ? 'OpenAI 兼容' : '原生 · 暂未接入调用'; return `<button class="api-preset__item" type="button" data-editor-preset="${esc(preset.id)}"><span class="api-preset__item-text"><span class="api-preset__item-meta"><span class="api-preset__item-name">${esc(preset.name)}</span><span class="api-preset__item-status">${esc(status)}</span></span><span class="api-preset__item-endpoint">${esc(endpoint)}</span></span><span class="api-preset__item-chev" aria-hidden="true">${line('chevron', 18)}</span></button>`; }).join('')}</div></div>`).join('')}
+        ${PRESET_GROUPS.map((group) => `
+          <details class="api-preset__group">
+            <summary class="api-preset__head">
+              ${esc(group.label)}
+              <span class="api-preset__toggle" aria-hidden="true">
+                <span class="api-preset__plus">＋</span><span class="api-preset__minus">−</span>
+              </span>
+            </summary>
+            <div class="api-preset__list">
+              ${group.items.map((preset) => {
+                const endpoint = preset.url.replace(/^https?:\/\//, '');
+                const status = preset.protocol === 'openai' ? 'OpenAI 兼容' : '原生 · 暂未接入调用';
+                return `<button class="api-preset__item" type="button" data-editor-preset="${esc(preset.id)}">
+                  <span class="api-preset__item-text">
+                    <span class="api-preset__item-meta">
+                      <span class="api-preset__item-name">${esc(preset.name)}</span>
+                      <span class="api-preset__item-status">${esc(status)}</span>
+                    </span>
+                    <span class="api-preset__item-endpoint">${esc(endpoint)}</span>
+                  </span>
+                  <span class="api-preset__item-chev" aria-hidden="true">${line('chevron', 18)}</span>
+                </button>`;
+              }).join('')}
+            </div>
+          </details>`).join('')}
       </section>` : ''}
       ${items.map((item, index) => cardHTML(item, index, items.length, showType)).join('')}
     </div>

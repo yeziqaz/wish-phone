@@ -259,12 +259,13 @@ export function mountMomentsView(
  * 留草稿反而要多一套清理逻辑。
  */
 export function openMomentComposer(onPublished: () => void): Promise<void> {
+  if (document.querySelector('.mo-sheet--composer')) return Promise.resolve();
   return new Promise((resolve) => {
     let images: string[] = [];
     let closed = false;
 
     const root = document.createElement('div');
-    root.className = 'mo-sheet';
+    root.className = 'mo-sheet mo-sheet--composer';
     root.innerHTML = `
       <div class="mo-sheet__mask" data-cancel></div>
       <div class="mo-sheet__panel" role="dialog" aria-modal="true" aria-label="发表动态">

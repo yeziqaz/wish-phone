@@ -1978,86 +1978,49 @@
 }
 .api-preset__title {
   margin: 0;
-  font-size: var(--fs-base);
+  font-size: var(--fs-title);
   font-weight: var(--fw-semibold);
   color: var(--ink);
+  line-height: var(--lh-tight);
+}
+.api-preset__group {
+  min-width: 0;
+  border: var(--border-w) solid var(--line);
+  border-radius: var(--radius-md);
 }
 .api-preset__head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--sp-3);
-  width: 100%;
   min-height: 54px;
   padding: var(--sp-3) var(--sp-4);
-  border: 0;
-  background: transparent;
+  list-style: none;
   color: var(--ink);
-  text-align: left;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
   cursor: pointer;
 }
-.api-preset__icon {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-md);
-  background: var(--surface-2);
-  color: var(--ink);
-  flex-shrink: 0;
-}
-.api-preset__text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.api-preset__title {
-  font-size: var(--fs-base);
-  font-weight: var(--fw-semibold);
-  color: var(--ink);
-  line-height: var(--lh-tight);
-}
-.api-preset__sub {
-  font-size: var(--fs-caption);
-  color: var(--ink-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.api-preset__chev {
-  display: grid;
-  place-items: center;
-  color: var(--ink-4);
-  flex-shrink: 0;
-  transition: transform var(--dur-normal) var(--ease-out);
-}
-.api-preset__head[aria-expanded='true'] .api-preset__chev {
-  transform: rotate(90deg);
-}
-.api-preset__body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-6);
-  padding: var(--sp-4);
-  border-top: var(--border-w) solid var(--line);
-}
-.api-preset__body[hidden] {
+.api-preset__head::-webkit-details-marker {
   display: none;
 }
-.api-preset__group,
-.api-preset__list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-  min-width: 0;
-}
-.api-preset__label {
-  margin: 0;
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-medium);
+.api-preset__toggle {
+  flex-shrink: 0;
   color: var(--ink-2);
-  line-height: var(--lh-tight);
+  font-size: var(--fs-title);
+}
+.api-preset__minus,
+.api-preset__group[open] .api-preset__plus {
+  display: none;
+}
+.api-preset__group[open] .api-preset__minus {
+  display: inline;
+}
+.api-preset__list {
+  min-width: 0;
+  padding: 0 var(--sp-4);
+  border-top: var(--border-w) solid var(--line);
 }
 .api-preset__item {
   display: flex;
