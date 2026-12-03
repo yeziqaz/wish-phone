@@ -42,6 +42,7 @@ export interface AppDef {
 export const APPS: AppDef[] = [
   { id: 'chat', label: '聊天', icon: 'chat', route: '/chat', place: 'grid' },
   { id: 'character', label: '角色', icon: 'character', route: '/character', place: 'grid' },
+  { id: 'beauty', label: '美化', icon: 'settings', route: '/beauty', place: 'grid' },
   { id: 'toolbox', label: '工具箱', icon: 'toolbox', route: '/toolbox', place: 'grid' },
   { id: 'help', label: '帮助', icon: 'help', route: '/help', place: 'grid' },
   { id: 'settings', label: '设置', icon: 'settings', route: '/settings', place: 'dock' },

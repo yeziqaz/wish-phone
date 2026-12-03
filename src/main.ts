@@ -4,6 +4,7 @@ import { migrateProvidersToSites } from './core/api-migrate';
 import { loadPrefs } from './core/prefs';
 import { HOME, navigate, route, startRouter } from './core/router';
 import { mountDesktop } from './shell/desktop';
+import { mountBeauty } from './apps/beauty/beauty';
 import { mountLockscreen } from './shell/lockscreen';
 import { mountStatusBar } from './shell/statusbar';
 import { mountApiPage } from './apps/toolbox/api-page';
@@ -66,6 +67,7 @@ function mountPlaceholder(title: string): void {
    ========================================================================== */
 
 route('/desktop', () => mountDesktop(app));
+route('/beauty', () => mountBeauty(app), HOME);
 route('/character', () => void mountCharacterList(app), HOME);
 // 注意：'/character/new' 必须排在 '/character/:id' 前面，否则 new 会被当成 id
 route('/character/new', () => void mountCharacterEdit(app, 'new'), '/character');
