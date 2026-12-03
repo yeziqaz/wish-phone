@@ -1971,10 +1971,16 @@
 
 /* ---------- 常见接口预设 ---------- */
 .api-preset {
-  background: var(--surface);
-  border: var(--border-w) solid var(--line);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
+  display: grid;
+  gap: var(--sp-2);
+  padding-bottom: var(--sp-3);
+  border-bottom: var(--border-w) solid var(--line);
+}
+.api-preset__title {
+  margin: 0;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-semibold);
+  color: var(--ink);
 }
 .api-preset__head {
   display: flex;
