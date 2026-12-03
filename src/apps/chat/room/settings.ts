@@ -6,7 +6,6 @@ import {
   setActionNoteVisible,
   setSendMode,
 } from '../../../core/prefs';
-import { line } from '../../../ui/icons';
 
 /* ==========================================================================
    聊天设置（就地弹出，不跳页）
@@ -25,12 +24,6 @@ import { line } from '../../../ui/icons';
    结果点了框聊天里不显示。现在只留一个入口。
    ========================================================================== */
 
-export interface ChatSettingsConfig {
-  /** 动作星标开关改了要重画消息流 */
-  onActionNoteChange?: () => void;
-  /** 点了「聊天美化」，交给调用方决定怎么打开 */
-  onOpenBeauty?: () => void;
-}
 export interface ChatSettingsResult {
   /** 动作 / 心理开关被动过（调用方需要重画消息） */
   actionNoteChanged: boolean;
@@ -39,7 +32,7 @@ export interface ChatSettingsResult {
   autoReplyOnBlurChanged: boolean;
 }
 
-export function openChatSettings(config: ChatSettingsConfig): Promise<ChatSettingsResult | null> {
+export function openChatSettings(): Promise<ChatSettingsResult | null> {
   return new Promise((resolve) => {
     let actionNoteChanged = false;
     let sendModeChanged = false;
@@ -85,15 +78,7 @@ export function openChatSettings(config: ChatSettingsConfig): Promise<ChatSettin
               <span class="switch"><input type="checkbox" id="cs-auto-blur" ${autoReplyOnBlurEnabled() ? 'checked' : ''}><span class="switch__track"></span></span>
             </label>
           </section>
-          <section class="cs-group">
-            <h3 class="cs-group__title">外观</h3>
-            <button class="me-row" type="button" id="cs-beauty">
-              <span class="me-row__label">聊天美化</span>
-              <span class="me-row__value">头像挂件 · 气泡 · 背景 · 字体</span>
-              <span class="me-row__chevron">${line('chevron', 16)}</span>
-            </button>
-            <p class="cs-group__note">头像框和气泡样式都移到那里了，和背景、字体一起调。</p>
-          </section>
+
         </div>
 
         <footer class="chat-settings__foot">
@@ -123,11 +108,7 @@ export function openChatSettings(config: ChatSettingsConfig): Promise<ChatSettin
         return;
       }
 
-      // 外观全部在「聊天美化」里调，这里只负责把她送过去
-      if (target.closest('#cs-beauty')) {
-        finish({ actionNoteChanged, sendModeChanged, autoReplyOnBlurChanged });
-        config.onOpenBeauty?.();
-      }
+
     });
 
     root
@@ -135,7 +116,7 @@ export function openChatSettings(config: ChatSettingsConfig): Promise<ChatSettin
       ?.addEventListener('change', (event) => {
         setActionNoteVisible((event.target as HTMLInputElement).checked);
         actionNoteChanged = true;
-        window.dispatchEvent(new Event('wish-chat-action-note-changed'));
+
       });
 
     root
@@ -143,14 +124,14 @@ export function openChatSettings(config: ChatSettingsConfig): Promise<ChatSettin
       ?.addEventListener('change', (event) => {
         setSendMode((event.target as HTMLInputElement).checked ? 'manual' : 'auto');
         sendModeChanged = true;
-        window.dispatchEvent(new Event('wish-chat-send-mode-changed'));
+
       });
     root
       .querySelector<HTMLInputElement>('#cs-auto-blur')
       ?.addEventListener('change', (event) => {
         setAutoReplyOnBlurEnabled((event.target as HTMLInputElement).checked);
         autoReplyOnBlurChanged = true;
-        window.dispatchEvent(new Event('wish-chat-send-mode-changed'));
+
       });
     document.addEventListener('keydown', onKey);
     document.body.appendChild(root);

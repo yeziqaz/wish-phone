@@ -10,7 +10,6 @@ export function historyMessage(message: Message): ChatMessage {
       : message.content,
   };
 }
-
 export function messageActionBlock(busy: boolean, draft: string, editing: boolean): string | null {
   if (busy) return 'AI 正在回复，暂时不能回退或撤销，请稍后再试。';
   if (editing && draft.length > 0) return '输入框里已有草稿，请先发送或清理草稿，再回退编辑。';

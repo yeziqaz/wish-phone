@@ -97,13 +97,9 @@ export function installLongPress(deps: LongPressDeps): void {
         { id: 'fav', label: '收藏', icon: line('heart', 17) },
         { id: 'multi', label: '多选', icon: line('check', 17) },
       );
-      if (!isAssistant) {
-        items.push(
-          { id: 'edit', label: '编辑', icon: line('pencil', 17) },
-          { id: 'undo', label: '撤销', icon: line('back', 17) },
-          { id: 'del', label: '删除', icon: line('trash', 17), danger: true },
-        );
-      }
+      items.push({ id: 'edit', label: '编辑', icon: line('pencil', 17) });
+      if (!isAssistant) items.push({ id: 'undo', label: '撤销', icon: line('back', 17) });
+      items.push({ id: 'del', label: '删除', icon: line('trash', 17), danger: true });
 
       void openActionBar({ anchor: current, items }).then((picked) => {
         if (!picked) return;

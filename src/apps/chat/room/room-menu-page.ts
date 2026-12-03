@@ -1,7 +1,7 @@
 import { getCharacter } from '../../../core/db';
 import { esc } from '../../../core/dom';
 import { line } from '../../../ui/icons';
-import { openChatSettings } from './settings';
+import { actionNoteVisible, autoReplyOnBlurEnabled, sendModeValue, setActionNoteVisible, setAutoReplyOnBlurEnabled, setSendMode } from '../../../core/prefs';
 import { openBeautyPanel } from '../beauty/editor/panel';
 import './room.css';
 /* ==========================================================================
@@ -34,7 +34,7 @@ export async function mountRoomMenuPage(root: HTMLElement, characterId: string):
   }
   const name = character.name || '未命名';
   const chatPath = `/chat/${encodeURIComponent(character.id)}`;
-  const dossierPath = `/character/${encodeURIComponent(character.id)}?back=${encodeURIComponent(chatPath)}`;
+  const dossierPath = `/character/${encodeURIComponent(character.id)}?back=${encodeURIComponent(`${chatPath}/menu`)}`;
   root.innerHTML = `
     <div class="page room-menu-page">
       <header class="topbar">
@@ -58,22 +58,23 @@ export async function mountRoomMenuPage(root: HTMLElement, characterId: string):
           </span>
           <span class="room-menu-page__chevron">${line('chevron', 16)}</span>
         </button>
-        <button class="room-menu-page__row" type="button" id="room-menu-settings">
-          <span class="room-menu__icon">${line('wand', 20)}</span>
-          <span class="room-menu__text"><span class="room-menu__title">聊天设置</span><span class="room-menu__sub">发送方式、动作描写</span></span>
-          <span class="room-menu-page__chevron">${line('chevron', 16)}</span>
-        </button>
+        <div class="room-menu-page__settings">
+          <label class="cs-row"><span class="cs-row__text"><span class="cs-row__title">动作与心理描写</span><span class="cs-row__sub">像翻译一样显示在气泡下方</span></span><span class="switch"><input type="checkbox" id="menu-action-note" ${actionNoteVisible() ? 'checked' : ''}><span class="switch__track"></span></span></label>
+          <label class="cs-row"><span class="cs-row__text"><span class="cs-row__title">手动发送模式</span><span class="cs-row__sub">点击发送按钮请求 AI 回复</span></span><span class="switch"><input type="checkbox" id="menu-manual-send" ${sendModeValue() === 'manual' ? 'checked' : ''}><span class="switch__track"></span></span></label>
+          <label class="cs-row"><span class="cs-row__text"><span class="cs-row__title">键盘收起时自动回复</span><span class="cs-row__sub">手动模式下输入框失焦后请求 AI</span></span><span class="switch"><input type="checkbox" id="menu-auto-blur" ${autoReplyOnBlurEnabled() ? 'checked' : ''}><span class="switch__track"></span></span></label>
+        </div>
       </section>
       <p class="room-menu-page__note">
         美化和聊天设置只影响这一间聊天室；角色档案改的是角色本身，所有会话都会跟着变。
       </p>
     </div>`;
-  root.querySelector<HTMLElement>('#room-menu-settings')?.addEventListener('click', () => {
-    void openChatSettings({ onOpenBeauty: () => openBeauty() }).then(result => {
-      if (result?.actionNoteChanged) window.dispatchEvent(new Event('wish-chat-action-note-changed'));
-      if (result?.sendModeChanged || result?.autoReplyOnBlurChanged) window.dispatchEvent(new Event('wish-chat-send-mode-changed'));
-    });
-  });
+
+  const actionNote = root.querySelector<HTMLInputElement>('#menu-action-note');
+  const manualSend = root.querySelector<HTMLInputElement>('#menu-manual-send');
+  const autoBlur = root.querySelector<HTMLInputElement>('#menu-auto-blur');
+  actionNote?.addEventListener('change', () => { setActionNoteVisible(actionNote.checked); window.dispatchEvent(new Event('wish-chat-action-note-changed')); });
+  manualSend?.addEventListener('change', () => { setSendMode(manualSend.checked ? 'manual' : 'auto'); window.dispatchEvent(new Event('wish-chat-send-mode-changed')); });
+  autoBlur?.addEventListener('change', () => { setAutoReplyOnBlurEnabled(autoBlur.checked); window.dispatchEvent(new Event('wish-chat-send-mode-changed')); });
   /** 打开美化。作用域是 room，只改这一个角色那套配置 */
   const openBeauty = (): void => {
     void openBeautyPanel({

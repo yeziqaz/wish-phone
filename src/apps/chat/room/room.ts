@@ -42,11 +42,9 @@ import { openPayPanel } from './pay-panel';
 import { payRowHTML } from './pay-bubble';
 
 import { syncThemeColorFromTop } from '../../../ui/theme-color';
-import { openChatSettings } from './settings';
 import { avatarDecorOf } from '../beauty/render';
 import { beautyVariables } from '../beauty/css';
 import { activeScheme, adoptLegacyFrame, loadAssets, loadBeauty } from '../beauty/store';
-import { openBeautyPanel } from '../beauty/editor/panel';
 import {
   actionNoteVisible,
   autoReplyOnBlurEnabled,
@@ -318,29 +316,14 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
                 <span class="drawer-item__icon">${line('heart', 20)}</span>
                 <span class="drawer-item__label">红包</span>
               </button>
-              <button class="drawer-item" type="button" id="drawer-beauty">
-                <span class="drawer-item__icon">${line('sparkle', 20)}</span>
-                <span class="drawer-item__label">聊天室美化</span>
-              </button>
-              <button class="drawer-item" type="button" data-go="/character/${esc(character.id)}?back=%2Fchat%2F${esc(character.id)}">
-                <span class="drawer-item__icon">${line('pencil', 20)}</span>
-                <span class="drawer-item__label">角色设定</span>
-              </button>
               <button class="drawer-item" type="button" data-go="/settings/lore">
                 <span class="drawer-item__icon">${line('book', 20)}</span>
                 <span class="drawer-item__label">世界书</span>
               </button>
             </div>
-            <div class="chat-drawer-page" aria-label="设置">
-              <button class="drawer-item" type="button" id="drawer-settings">
-                <span class="drawer-item__icon">${line('sparkle', 20)}</span>
-                <span class="drawer-item__label">聊天设置</span>
-              </button>
-            </div>
           </div>
           <div class="chat-drawer-dots" id="chat-drawer-dots" aria-hidden="true">
             <span class="chat-drawer-dot is-active"></span>
-            <span class="chat-drawer-dot"></span>
           </div>
         </div>
       </footer>
@@ -421,8 +404,8 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
   const transferBtn = must<HTMLButtonElement>(root, '#drawer-transfer');
   const redpacketBtn = must<HTMLButtonElement>(root, '#drawer-redpacket');
   const modelLabel = must<HTMLElement>(root, '#drawer-model-label');
-  const chatSettingsBtn = must<HTMLButtonElement>(root, '#drawer-settings');
   const moreBtn = must<HTMLButtonElement>(root, '#chat-more');
+
   const quoteBar = must<HTMLElement>(root, '#chat-quote-bar');
   const quoteLabel = must<HTMLElement>(root, '#chat-quote-label');
   const quoteText = must<HTMLElement>(root, '#chat-quote-text');
@@ -443,6 +426,7 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
     const hasDraft = input.value.trim().length > 0;
     const replyMode = !hasDraft && sendModeValue() === 'manual' && pendingReply;
     sendButton.classList.toggle('is-reply', replyMode);
+    sendButton.disabled = busy || messageActionPending;
     sendButton.setAttribute('aria-label', replyMode ? '请求 AI 回复' : '发送');
     sendButton.innerHTML = replyMode ? line('sparkle', 20) : line('send', 20);
   };
@@ -714,7 +698,7 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
     // 重入守卫。调用方大多已经先看过 busy，但这里有两条路能绕进来：
     // 一是 send() 在消息还没落库的空档里，二是撤回/编辑正在写库（那边也置了 busy）。
     // 挡在入口最省事，也保证以后新加的调用点不会漏。
-    if (busy) return;
+    if (busy || messageActionPending) return;
     busy = true;
     sendButton.disabled = true;
     const withTap = pendingTap;
@@ -727,6 +711,7 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
       const history = messages
         .filter((m) => !isTapMessage(m))
         .slice(-HISTORY_LIMIT)
+        .filter(m => m.extra?.revoked !== true)
         .map(historyMessage);
       if (withTap) {
         history.push({ role: 'user', content: tapPromptText(displayUserName()) });
@@ -799,7 +784,7 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
 
   /* ---------- 发送 ---------- */
   const send = async (): Promise<void> => {
-    if (busy) return;
+    if (busy || messageActionPending) return;
     const text = input.value.trim();
     if (!text) {
       if (sendModeValue() === 'manual' && pendingReply) {
@@ -989,54 +974,14 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
   transferBtn.addEventListener('click', () => void sendPay('transfer'));
   redpacketBtn.addEventListener('click', () => void sendPay('redpacket'));
 
-  /**
-   * 打开聊天美化（聊天室作用域）。
-   *
-   * 抽屉和聊天设置里都有一个入口 —— 抽成一个函数，
-   * 免得两处各写一遍、以后改一处漏一处。
-   */
-  const openBeauty = (): void => {
-    void openBeautyPanel({
-      scope: 'room',
-      characterId: character.id,
-      characterName: character.name,
-      onChange: () => {
-        applyBeauty();
-        renderAllMessages();
-      },
-    }).then(() => {
-      applyBeauty();
-      renderAllMessages();
-    });
-  };
-
   const onActionNoteChanged = (): void => renderAllMessages();
   const onSendModeChanged = (): void => syncSendButton();
   window.addEventListener('wish-chat-action-note-changed', onActionNoteChanged);
   window.addEventListener('wish-chat-send-mode-changed', onSendModeChanged);
-
   /* 右上角「···」进入独立菜单页，返回仍回当前聊天室。 */
   moreBtn.addEventListener('click', () => {
     navigate(`/chat/${encodeURIComponent(character.id)}/menu`);
   });
-
-  root.querySelector('#drawer-beauty')?.addEventListener('click', () => {
-    drawer.hidden = true;
-    chatPage.classList.remove('is-drawer');
-    openBeauty();
-  });
-
-  /* 聊天设置：就地弹出面板。
-     开关改了要重画消息流（动作栏出现/消失）；头像框改了要存进角色。 */
-  chatSettingsBtn.addEventListener('click', () => {
-    drawer.hidden = true;
-    chatPage.classList.remove('is-drawer');
-    void openChatSettings({
-      onOpenBeauty: () => openBeauty(),
-      onActionNoteChange: () => renderAllMessages(),
-    });
-  });
-
 
   /**
    * 给用户写的每条选择器加前缀。
@@ -1109,66 +1054,48 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
       return;
     }
 
-    if (act === 'edit' || act === 'undo') {
-      if (msg.role !== 'user' || messageActionPending) return;
-      const editing = act === 'edit';
-      const block = (): string | null => messageActionBlock(busy, input.value, editing)
-        ?? (editing && pendingQuote ? '输入框里已有引用草稿，请先处理草稿。' : null);
+    if (act === 'edit') {
+      const block = messageActionBlock(busy, input.value, true);
+      if (block) return;
+      if (messageActionPending || busy) return;
       messageActionPending = true;
-      void (async () => {
-        let writing = false;
-        try {
-          const reason = block();
-          if (reason) {
-            await openNoticeSheet({ title: '暂时不能操作', message: reason });
-            return;
-          }
-          if (editing) {
-            const confirmed = await openNoticeSheet({
-              title: '回退编辑这条消息？',
-              message: '仅移除选中的这条用户消息，并把原文放回输入框。后面的角色回复会保留；修改后需重新发送。',
-              confirmLabel: '移除并回退编辑',
-              danger: true,
-            });
-            if (!confirmed || !chatPage.isConnected) return;
-            const changed = block();
-            if (changed) {
-              await openNoticeSheet({ title: '暂时不能操作', message: changed });
-              return;
-            }
-          }
-          const current = messages.find((item) => item.id === msg.id);
-          if (!current || !chatPage.isConnected) return;
-          // 落库期间阻止发起 AI 请求，避免消息历史与持久化状态竞争。
-          busy = true;
-          writing = true;
-          sendButton.disabled = true;
-          if (editing) {
-            await deleteMessage(current.id);
-            messages = messages.filter((item) => item.id !== current.id);
-            input.value = current.content;
-            input.style.height = 'auto';
-            input.style.height = `${Math.min(120, input.scrollHeight)}px`;
-            drawer.hidden = true;
-            renderAllMessages(true);
-            input.focus();
-          } else if (current.extra?.revoked !== true) {
-            const updated: Message = { ...current, extra: { ...current.extra, revoked: true } };
-            await putMessage(updated);
-            const index = messages.findIndex((item) => item.id === current.id);
-            if (index >= 0) messages[index] = updated;
-            renderAllMessages(true);
-          }
-        } catch (error) {
-          await openNoticeSheet({ title: '操作失败', message: describe(error) });
-        } finally {
-          if (writing) {
-            busy = false;
-            sendButton.disabled = false;
-          }
-          messageActionPending = false;
-        }
-      })();
+      sendButton.disabled = true;
+      const overlay = document.createElement('div');
+      overlay.className = 'message-edit';
+      overlay.innerHTML = `<div class="message-edit__mask"></div><section class="message-edit__panel" role="dialog" aria-modal="true" aria-label="编辑消息"><h2 class="message-edit__title">编辑消息</h2><textarea class="message-edit__input" aria-label="消息内容"></textarea><footer><button type="button" data-cancel>取消</button><button type="button" data-save>确定</button></footer></section>`;
+      const area = overlay.querySelector<HTMLTextAreaElement>('textarea')!;
+      area.value = msg.content;
+      let closed = false;
+      const finish = (): void => { if (closed) return; closed = true; overlay.remove(); messageActionPending = false; sendButton.disabled = busy; };
+      overlay.querySelector('[data-cancel]')?.addEventListener('click', finish);
+      overlay.querySelector('.message-edit__mask')?.addEventListener('click', finish);
+      overlay.querySelector('[data-save]')?.addEventListener('click', () => {
+        const content = area.value;
+        if (!content.trim()) { area.focus(); return; }
+        const current = messages.find(item => item.id === msg.id);
+        if (!current) { finish(); return; }
+        const updated: Message = { ...current, content };
+        void putMessage(updated).then(() => {
+          const index = messages.findIndex(item => item.id === msg.id);
+          if (index >= 0) messages[index] = updated;
+          renderAllMessages(true); finish();
+        }).catch(async error => { await openNoticeSheet({ title: '操作失败', message: describe(error) }); });
+      });
+      document.body.appendChild(overlay); area.focus(); return;
+    }
+    if (act === 'undo') {
+      const block = messageActionBlock(busy, input.value, false);
+      if (block) return;
+      if (messageActionPending || busy) return;
+      const current = messages.find(item => item.id === msg.id);
+      if (!current) return;
+      messageActionPending = true;
+      const updated: Message = { ...current, extra: { ...current.extra, revoked: true } };
+      void putMessage(updated).then(() => {
+        const index = messages.findIndex(item => item.id === current.id);
+        if (index >= 0) messages[index] = updated;
+        renderAllMessages(true);
+      }).catch(async error => { await openNoticeSheet({ title: '操作失败', message: describe(error) }); }).finally(() => { messageActionPending = false; });
       return;
     }
     if (act === 'del') {
@@ -1316,9 +1243,9 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
       input.blur();
       syncDrawerDots();
       viewport.sync();
-      if (!viewport.keyboardHeight()) {
-        chatPage.style.setProperty('--chat-keyboard-height', '300px');
-      }
+      const keyboardHeight = viewport.keyboardHeight();
+      const drawerHeight = keyboardHeight ? Math.max(180, keyboardHeight - (window.visualViewport?.offsetTop ?? 0)) : 260;
+      chatPage.style.setProperty('--chat-drawer-keyboard-height', `${Math.round(drawerHeight)}px`);
       window.setTimeout(scrollToBottom, 50);
     }
   });

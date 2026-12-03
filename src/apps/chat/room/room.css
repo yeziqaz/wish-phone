@@ -404,13 +404,28 @@
   overflow: hidden;
 }
 
-/* 面板与最近一次软键盘等高；键盘退场时减去其尚占用的可视区域。 */
+/* 抽屉不随键盘动画缩水；软键盘打开时则由可视视口高度映射成键盘上方的可用高度。 */
 .chat-page.is-drawer .chat-drawer {
-  height: max(180px, calc(var(--chat-keyboard-height, 300px) - var(--chat-keyboard-overlap, 0px)));
+  height: max(180px, var(--chat-drawer-keyboard-height, 260px));
   flex-shrink: 0;
   box-sizing: border-box;
 }
 
+.message-edit {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-dialog);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.message-edit__mask { position: absolute; inset: 0; background: rgba(15, 18, 26, .48); }
+.message-edit__panel { position: relative; width: min(100%, 440px); padding: 20px; border-radius: 22px; background: var(--surface); box-shadow: 0 18px 60px rgba(0,0,0,.2); }
+.message-edit__title { margin: 0 0 14px; font-size: var(--fs-lg); color: var(--ink); }
+.message-edit__input { box-sizing: border-box; width: 100%; min-height: 140px; resize: vertical; padding: 12px; border: 1px solid var(--line); border-radius: 14px; color: var(--ink); background: var(--surface-2); font: inherit; line-height: 1.55; }
+.message-edit__panel footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+.message-edit__panel footer button { min-width: 84px; min-height: 42px; border: 0; border-radius: 14px; background: var(--surface-2); color: var(--ink); font: inherit; }
+.message-edit__panel footer [data-save] { background: var(--inverse-bg); color: var(--inverse-ink); }
 .chat-drawer[hidden] {
   display: none;
 }
