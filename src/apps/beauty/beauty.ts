@@ -1,4 +1,5 @@
-import { back } from '../../core/router';
+import { line } from '../../ui/icons';
+import { HOME, back } from '../../core/router';
 import { sizes, widgets, type Widget } from './catalog';
 import './beauty.css';
 
@@ -58,7 +59,7 @@ export function mountBeauty(root: HTMLElement, page='home', id='') {
     const found = covers.filter(c=>c.page===page);
     content = found.length ? grid(2,found.map(c=>cover(c,false)).join('')) : '<p>暂无内容</p>';
   }
-  root.innerHTML = `<div class="bv"><main><header>${tab?'':'<button data-back aria-label="返回">‹</button>'}<h1>${title}</h1></header>${content}</main>${tab?`<nav class="bv-bottom" aria-label="美化导航">${[['home','首页'],['categories','分类'],['mine','我的']].map(([key,name])=>`<a href="${link(key ?? 'home')}" ${page===key?'aria-current="page"':''}>${name}</a>`).join('')}</nav>`:''}</div>`;
+  root.innerHTML = `<div class="bv"><header class="topbar"><button class="topbar__back jelly" type="button" ${tab ? `data-go="${HOME}"` : 'data-back'} aria-label="返回">${line('back', 22)}</button><h1 class="topbar__title">${title}</h1></header><main>${content}</main>${tab?`<nav class="bv-bottom" aria-label="美化导航">${[['home','首页'],['categories','分类'],['mine','我的']].map(([key,name])=>`<a href="${link(key ?? 'home')}" ${page===key?'aria-current="page"':''}>${name}</a>`).join('')}</nav>`:''}</div>`;
   const main = root.querySelector('main')!;
   const input = main.querySelector('input');
   if (input) {
@@ -70,10 +71,10 @@ export function mountBeauty(root: HTMLElement, page='home', id='') {
     input.value = homeQuery; input.addEventListener('input', filter); filter();
   }
   if (page==='library') main.scrollTop = libraryTop;
+  root.querySelector('[data-back]')?.addEventListener('click', back);
   main.addEventListener('click', event=>{
     const b = (event.target as Element).closest('button');
     if (!b) return;
-    if (b.hasAttribute('data-back')) back();
     if (b.dataset.jump) main.querySelector(`#bv-group-${b.dataset.jump}`)?.scrollIntoView({block:'start'});
     const pick = widgets.find(w=>w.id===b.dataset.pick);
     if (pick) {
