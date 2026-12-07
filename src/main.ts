@@ -86,7 +86,7 @@ route(
     return back && back.startsWith('/') && !back.startsWith('//') ? back : '/character';
   },
 );
-route('/chat', () => void mountChatHome(app), HOME);
+route('/chat', () => mountChatHome(app), HOME);
 // 注意：'/chat/favorites' 必须排在 '/chat/:id' 前面，否则 favorites 会被当成 id
 route('/chat/favorites', () => void mountFavoritesView(app), '/chat');
 // 注意：'/chat/:id/profile' 必须排在 '/chat/:id' 前面。

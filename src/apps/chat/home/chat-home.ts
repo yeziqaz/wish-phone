@@ -1,6 +1,6 @@
 import { listCharacters, listConversations, listMessages, listMoments } from '../../../core/db';
 import { esc } from '../../../core/dom';
-import { navigate } from '../../../core/router';
+import { navigate, registerBackHandler } from '../../../core/router';
 import type { Character, Conversation, Moment } from '../../../core/types';
 import { avatarHTML } from '../../../ui/avatar';
 import { line } from '../../../ui/icons';
@@ -73,7 +73,7 @@ function relativeTime(timestamp: number): string {
   return `${then.getMonth() + 1}/${then.getDate()}`;
 }
 
-export async function mountChatHome(root: HTMLElement): Promise<void> {
+export async function mountChatHome(root: HTMLElement): Promise<() => void> {
   const [characters, conversations] = await Promise.all([listCharacters(), listConversations()]);
   await loadContactGroups(characters);
 
@@ -373,7 +373,13 @@ export async function mountChatHome(root: HTMLElement): Promise<void> {
   };
 
   paint(active);
-
+  const unregisterBackHandler = registerBackHandler(() => {
+    if (active !== 'chats') {
+      selectTab('chats');
+      return true;
+    }
+    return false;
+  });
   // 路由会复用 root；把委托绑在本次挂载创建的外壳上。
   chatapp?.addEventListener('click', (event) => {
     const target = event.target as HTMLElement;
@@ -407,4 +413,5 @@ export async function mountChatHome(root: HTMLElement): Promise<void> {
     if (!next) return;
     selectTab(next);
   });
+  return unregisterBackHandler;
 }

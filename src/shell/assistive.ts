@@ -23,7 +23,7 @@ export async function mountAssistive(): Promise<void> {
   ball.onpointermove=e=>{if(!drag||e.pointerId!==drag.id)return; if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6)drag.moved=true;if(!drag.moved)return;open(false);const b=bounds();place(Math.max(2,Math.min(b.width,e.clientX-drag.dx)),Math.max(b.top,Math.min(b.top+b.height,e.clientY-drag.dy)));};
   ball.onpointerup=e=>{if(!drag||e.pointerId!==drag.id)return;const moved=drag.moved;drag=undefined;if(moved){const b=bounds(),r=host.getBoundingClientRect();left=r.left+22<innerWidth/2;y=Math.max(0,Math.min(1,(r.top-b.top)/b.height));void setSetting('ball.anchor',{left,y});}else open(menu.hidden === true); layout();};
   ball.onpointercancel=()=>{drag=undefined;layout();};ball.onclick=e=>{if(e.detail===0)open(menu.hidden === true);};
-  menu.onclick=e=>{open(false);if(e.target===menu.firstElementChild){const btn=document.querySelector<HTMLButtonElement>('#app .topbar__back');if(btn)btn.click();else back();}else if(e.target===menu.lastElementChild)navigate('/desktop');};
+  menu.onclick=e=>{open(false);if(e.target===menu.firstElementChild){back();}else if(e.target===menu.lastElementChild)navigate('/desktop');};
   document.addEventListener('pointerdown',e=>{if(!host.contains(e.target as Node))open(false);});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){open(false);ball.focus();}});
   addEventListener('ball-enabled',e=>{host.hidden=!(e as CustomEvent<boolean>).detail;open(false);layout();});addEventListener('hashchange',()=>{open(false);layout();});
   addEventListener('resize',layout);visualViewport?.addEventListener('resize',layout);visualViewport?.addEventListener('scroll',layout);

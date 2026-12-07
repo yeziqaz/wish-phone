@@ -62,6 +62,13 @@ let cleanup: (() => void) | null = null;
  * 如果当前路径正好等于来路栈的末项，说明这次是后退回来的，弹掉即可。
  */
 const trail: string[] = [];
+/** 当前页面可优先处理一次返回的面板/模式。返回 true 表示已消费。 */
+type BackHandler = () => boolean;
+const backHandlers = new Set<BackHandler>();
+export function registerBackHandler(handler: BackHandler): () => void {
+  backHandlers.add(handler);
+  return () => backHandlers.delete(handler);
+}
 
 /** 来路栈最多记这么多层，防止长时间使用后无限长 */
 const TRAIL_LIMIT = 40;
@@ -127,6 +134,10 @@ function fillParent(template: string, params: Record<string, string>): string {
  * 刷新深层页面后点返回会直接掉出应用。
  */
 export function back(): void {
+  // 面板、选择模式等局部状态优先于路由退栈。
+  for (const handler of Array.from(backHandlers).reverse()) {
+    if (handler()) return;
+  }
   if (trail.length > 0 && history.length > 1) {
     history.back();
     return;

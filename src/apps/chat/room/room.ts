@@ -14,7 +14,7 @@ import {
 import { collectLore, renderLore } from '../../../core/lore';
 import type { Character, Conversation, Message } from '../../../core/types';
 import { esc, must } from '../../../core/dom';
-import { navigate } from '../../../core/router';
+import { navigate, registerBackHandler } from '../../../core/router';
 import { avatarHTML } from '../../../ui/avatar';
 import { line } from '../../../ui/icons';
 import { openNoticeSheet } from '../../../ui/sheet';
@@ -1268,6 +1268,19 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
     }
   });
   drawerSwiper.addEventListener('scroll', syncDrawerDots, { passive: true });
+  const unregisterBackHandler = registerBackHandler(() => {
+    if (!drawer.hidden) {
+      drawer.hidden = true;
+      chatPage.classList.remove('is-drawer');
+      viewport.sync();
+      return true;
+    }
+    if (multiMode) {
+      exitMultiMode();
+      return true;
+    }
+    return false;
+  });
 
   input.addEventListener('focus', () => {
     drawer.hidden = true;
@@ -1324,6 +1337,7 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
     window.removeEventListener('wish-chat-action-note-changed', onActionNoteChanged);
     window.removeEventListener('wish-chat-send-mode-changed', onSendModeChanged);
     viewport.dispose();
+    unregisterBackHandler();
     // 头像那一下的延时器也得撤，否则切走 260ms 后还会把人拽到资料页
     if (avatarTapTimer !== null) {
       window.clearTimeout(avatarTapTimer);
