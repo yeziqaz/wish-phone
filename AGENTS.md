@@ -174,6 +174,7 @@ src/
 ---
 
 ## 3. 设计系统（视觉类改动一律先读这里）
+- 界面只写完成任务所需的文字。不要擅加解释小字、宣传语、英文眉题或重复提示；已删的文案不要换个说法加回来。
 
 **唯一真源：[`design/STYLE.md`](design/STYLE.md) 与 [`design/tokens.css`](design/tokens.css)。**
 
