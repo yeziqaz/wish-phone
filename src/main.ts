@@ -68,6 +68,9 @@ function mountPlaceholder(title: string): void {
 
 route('/desktop', () => mountDesktop(app));
 route('/beauty', () => mountBeauty(app), HOME);
+route('/beauty/widget/:id', ({ params }) => mountBeauty(app, 'detail', params.id), '/beauty/library');
+route('/beauty/:page', ({ params }) => mountBeauty(app, params.page), ({params}) =>
+  ['library','themes','walls','icons','fonts'].includes(params.page ?? '') ? '/beauty/categories' : '/beauty');
 route('/character', () => void mountCharacterList(app), HOME);
 // 注意：'/character/new' 必须排在 '/character/:id' 前面，否则 new 会被当成 id
 route('/character/new', () => void mountCharacterEdit(app, 'new'), '/character');

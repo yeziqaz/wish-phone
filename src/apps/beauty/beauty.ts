@@ -1,30 +1,88 @@
-import { icon, line } from '../../ui/icons';
+import { back } from '../../core/router';
+import { sizes, widgets, type Widget } from './catalog';
 import './beauty.css';
-type Tab = '精选' | '主题' | '壁纸' | '图标' | '字体' | '小组件';
-type Page = '首页' | '分类' | '我的';
-const wallpaperAssets = ['./assets/beauty/wallpaper-cat-meadow.jpg', './assets/beauty/wallpaper-flowers.jpg', './assets/beauty/wallpaper-clouds.jpg', './assets/beauty/wallpaper-fox-night.jpg'];
-const widgetAssets = ['./assets/beauty/widget-clock-sheet.png'];
-const tabs: Tab[] = ['精选','主题','壁纸','图标','字体','小组件'];
-const items = [
- {title:'晨光花束壁纸',kind:'壁纸',description:'清新花瓶与草莓，明亮柔和',colors:['#d8eee4','#b7d8c6','#f1e9dd'],asset:wallpaperAssets[1]},
- {title:'夏夜森林壁纸',kind:'壁纸',description:'树下仰望星空的小狐狸',colors:['#1a3654','#416d66','#b8c98b'],asset:wallpaperAssets[3]},
- {title:'小猫午睡壁纸',kind:'壁纸',description:'湖畔树荫下的春日午后',colors:['#cce8e8','#a5d3c0','#f6dfb8'],asset:wallpaperAssets[0]},
- {title:'钟表小组件集',kind:'小组件',description:'多种尺寸 · 韩系时钟组件',colors:['#f2efed','#ddd7d2','#faf7f5'],asset:widgetAssets[0]},
- {title:'云朵星星主题',kind:'主题',description:'粉蓝拼贴、柔软云朵与星星',colors:['#f5cedf','#a9d4f4','#fff0f2'],asset:wallpaperAssets[2]},
- {title:'轻简图标',kind:'图标',description:'统一线条的日常图标包',colors:['#d9e3f1','#a9d6c2','#f3c776']},
- {title:'清爽圆体',kind:'字体',description:'圆润清晰的系统字体预览',colors:['#e8f0e7','#c6d6ca','#f2e9db']},
+
+const categories: [string,string][] = [ ['library','小组件'], ['themes','主题'], ['walls','壁纸'], ['icons','图标'], ['fonts','字体'] ];
+const covers = [
+  { page:'walls', name:'小猫午睡', file:'wallpaper-cat-meadow.jpg' },
+  { page:'themes', name:'云朵星星', file:'wallpaper-clouds.jpg' },
+  { page:'walls', name:'夏夜森林', file:'wallpaper-fox-night.jpg' },
 ];
-function card(item: typeof items[number]): string { const [a,b,c]=item.colors; const asset='asset' in item ? `<img src="${item.asset}" alt="${item.title}" loading="lazy">` : `<span class="beauty-card__preview"><i>${icon('chat',22)}</i><i>${line('wand',18)}</i><strong>09:41</strong></span>`; return `<button class="beauty-card" type="button" data-item="${item.title}"><span class="beauty-card__art" style="--a:${a};--b:${b};--c:${c}">${asset}<span class="beauty-card__badge">${item.kind}</span></span><span class="beauty-card__title">${item.title}</span><span class="beauty-card__description">${item.description}</span></button>`; }
-export function mountBeauty(root: HTMLElement): void {
- root.innerHTML=`<main class="beauty-store"><header class="beauty-head"><div><h1>美化</h1></div></header><label class="beauty-search"><span>⌕</span><input type="search" placeholder="搜索主题、壁纸、图标…" aria-label="搜索美化内容"></label><nav class="beauty-tabs" aria-label="美化分类">${tabs.map(t=>`<button type="button" data-tab="${t}" class="${t==='精选'?'is-active':''}">${t}</button>`).join('')}</nav><section class="beauty-section"><div class="beauty-section__heading"><div><h2 id="beauty-section-title">为你精选</h2></div><button class="beauty-text-button" type="button" data-open-custom>自定义</button></div><div class="beauty-grid" id="beauty-grid">${items.map(card).join('')}</div></section><section class="beauty-category-grid" hidden></section><section class="beauty-custom" hidden></section></main><nav class="beauty-bottom" aria-label="美化商店导航"><button class="is-active" type="button" data-page="首页"><span>⌂</span>首页</button><button type="button" data-page="分类"><span>◈</span>分类</button><button type="button" data-page="我的"><span>♡</span>我的</button></nav>`;
- const grid=root.querySelector<HTMLElement>('#beauty-grid')!; const title=root.querySelector<HTMLElement>('#beauty-section-title')!;
- const renderTab=(tab:Tab):void=>{root.querySelectorAll('.beauty-tabs [data-tab]').forEach(b=>b.classList.toggle('is-active',(b as HTMLElement).dataset.tab===tab));title.textContent=tab==='精选'?'为你精选':tab;const found=tab==='精选'?items:items.filter(i=>i.kind===tab);grid.innerHTML=found.length?found.map(card).join(''):`<div class="beauty-empty"><span>✧</span><h3>${tab}内容正在准备中</h3><p>先把商店的结构搭好，内容会逐步丰富。</p></div>`;};
- const renderPage=(page:Page):void=>{root.querySelectorAll<HTMLButtonElement>('.beauty-bottom [data-page]').forEach(b=>b.classList.toggle('is-active',b.dataset.page===page));const section=root.querySelector<HTMLElement>('.beauty-section')!,custom=root.querySelector<HTMLElement>('.beauty-custom')!,categories=root.querySelector<HTMLElement>('.beauty-category-grid')!,tabsEl=root.querySelector<HTMLElement>('.beauty-tabs')!,searchEl=root.querySelector<HTMLElement>('.beauty-search')!;section.hidden=page!=='首页';custom.hidden=page!=='我的';categories.hidden=page!=='分类';tabsEl.hidden=page!=='首页';searchEl.hidden=page!=='首页';root.querySelector<HTMLElement>('.beauty-head h1')!.textContent=page==='首页'?'美化':page;if(page==='首页'){search.value='';renderTab('精选');}if(page==='分类'){categories.innerHTML=`${tabs.slice(1).map(t=>`<button type="button" data-category="${t}"><span>${t==='主题'?'✧':t==='壁纸'?'▧':t==='图标'?'◉':t==='字体'?'Aa':'◷'}</span><strong>${t}</strong></button>`).join('')}`;}if(page==='我的'){custom.innerHTML=`<div class="beauty-my"><div class="beauty-my__avatar">${icon('character',26)}</div><h2>我的美化</h2><div class="beauty-my__row">我的收藏 <span>♡</span></div><div class="beauty-my__row">我的主题 <span>›</span></div><div class="beauty-my__row">本地上传 <span>›</span></div></div>`;}};
- root.querySelectorAll<HTMLButtonElement>('.beauty-tabs [data-tab]').forEach(b=>b.addEventListener('click',()=>{const tab=b.dataset.tab as Tab;if(tabs.includes(tab))renderTab(tab);}));
- root.querySelectorAll<HTMLButtonElement>('.beauty-bottom [data-page]').forEach(b=>b.addEventListener('click',()=>renderPage(b.dataset.page as Page)));
- root.querySelector('.beauty-store')!.addEventListener('click',event=>{const category=(event.target as HTMLElement).closest<HTMLElement>('[data-category]');if(category){renderPage('首页');renderTab(category.dataset.category as Tab);}});
- const search=root.querySelector<HTMLInputElement>('.beauty-search input')!;search.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();const found=items.filter(i=>`${i.title} ${i.kind} ${i.description}`.toLowerCase().includes(q));grid.innerHTML=found.length?found.map(card).join(''):`<div class="beauty-empty"><span>⌕</span><h3>没有找到相关内容</h3><p>试试搜索“壁纸”或“主题”。</p></div>`;});
- root.querySelectorAll('[data-open-custom]').forEach(el=>el.addEventListener('click',()=>renderPage('我的')));
- renderPage('首页');
- root.querySelector('.beauty-store')!.addEventListener('click',event=>{const target=(event.target as HTMLElement).closest<HTMLElement>('[data-item]');if(target){root.querySelector('.beauty-toast')?.remove();const toast=document.createElement('div');toast.className='beauty-toast';toast.textContent=`「${target.dataset.item}」为预览样例，应用功能后续开放`;root.append(toast);setTimeout(()=>toast.remove(),2200);}});
+const link = (page: string) => '#/beauty' + (page === 'home' ? '' : '/' + page);
+const grid = (columns: number, content: string) => `<div class="bv-grid" style="--columns:${columns}">${content}</div>`;
+function art(w: Widget) {
+  return `<svg aria-hidden="true" width="${w.crop[2]}" height="${w.crop[3]}" viewBox="${w.crop.join(' ')}"><image href="${w.source}" width="1306" height="1204"/></svg>`;
+}
+function tile(w: Widget) {
+  return `<a class="bv-tile" href="${link('widget/'+w.id)}">${art(w)}<span>${w.name}</span></a>`;
+}
+function cover(c: typeof covers[number], linked: boolean) {
+  const inner = `<img src="./assets/beauty/${c.file}" alt=""><span>${c.name}</span>`;
+  return linked ? `<a class="bv-tile" href="${link(c.page)}">${inner}</a>` : `<figure class="bv-tile">${inner}</figure>`;
+}
+function featured() {
+  const pick = (id: string) => tile(widgets.find(w => w.id === id)!);
+  return `<header><h2>时钟小组件</h2><a href="${link('library')}">${widgets.length} 款 ›</a></header>${grid(1,pick('twin-clock'))}${grid(3,['bow-note','grey-rabbit','little-bear'].map(pick).join(''))}<h2>壁纸与主题</h2>${grid(2,covers.slice(0,2).map(c=>cover(c,true)).join(''))}`;
+}
+function library() {
+  return `<nav class="bv-sizes" aria-label="定位尺寸">${sizes.map((s,i)=>`<button data-jump="${i}">${s}</button>`).join('')}</nav>` + sizes.map((s,i)=>{
+    const group = widgets.filter(w=>w.size===s);
+    return `<section id="bv-group-${i}"><h2>${s} <small>${group.length} 款</small></h2>${grid([1,2,2,3][i] ?? 2, group.map(tile).join(''))}</section>`;
+  }).join('');
+}
+function preview(w: Widget) {
+  return `<div class="bv-hero">${art(w)}</div><h2>${w.name}</h2><p>占格 ${w.size} · ${w.kind}</p>`;
+}
+let libraryTop = 0;
+let homeQuery = '';
+export function mountBeauty(root: HTMLElement, page='home', id='') {
+  const tab = ['home','categories','mine'].includes(page);
+  const category = categories.find(c=>c[0]===page);
+  let title = category?.[1] ?? '美化';
+  let content: string;
+  if (page==='home') {
+    content = '<input type="search" aria-label="搜索美化内容" placeholder="搜索美化内容"><section data-results></section>';
+  } else if (page==='categories') {
+    title = '分类';
+    content = categories.map(([key,name])=>`<a class="bv-row" href="${link(key ?? 'home')}">${name}<span>${key==='library'?widgets.length+' 款 ':''}›</span></a>`).join('');
+  } else if (page==='mine') {
+    title = '我的';
+    content = ['我的收藏','我的搭配','本地素材'].map(n=>`<button class="bv-row" disabled>${n}</button>`).join('');
+  } else if (page==='library') {
+    title = '小组件库'; content = library();
+  } else if (page==='detail') {
+    title = '组件预览';
+    const w = widgets.find(w=>w.id===id);
+    content = w ? `<section data-preview>${preview(w)}</section><h2>同尺寸款式</h2>${grid(3,widgets.filter(x=>x.size===w.size).map(x=>`<button class="bv-tile" data-pick="${x.id}" aria-pressed="${x===w}">${art(x)}<span>${x.name}</span></button>`).join(''))}<button class="bv-action" disabled>添加到桌面</button>` : '<p>未找到组件</p>';
+  } else {
+    const found = covers.filter(c=>c.page===page);
+    content = found.length ? grid(2,found.map(c=>cover(c,false)).join('')) : '<p>暂无内容</p>';
+  }
+  root.innerHTML = `<div class="bv"><main><header>${tab?'':'<button data-back aria-label="返回">‹</button>'}<h1>${title}</h1></header>${content}</main>${tab?`<nav class="bv-bottom" aria-label="美化导航">${[['home','首页'],['categories','分类'],['mine','我的']].map(([key,name])=>`<a href="${link(key ?? 'home')}" ${page===key?'aria-current="page"':''}>${name}</a>`).join('')}</nav>`:''}</div>`;
+  const main = root.querySelector('main')!;
+  const input = main.querySelector('input');
+  if (input) {
+    const filter = () => {
+      const q = input.value.trim();
+      const found = widgets.filter(w=>(w.name+w.kind+w.size+'小组件').includes(q)).map(tile).join('') + covers.filter(c=>(c.name+categories.find(k=>k[0]===c.page)?.[1]).includes(q)).map(c=>cover(c,true)).join('');
+      main.querySelector('[data-results]')!.innerHTML = !q ? featured() : found ? grid(2,found) : '<p>没有找到相关内容</p>';
+    };
+    input.value = homeQuery; input.addEventListener('input', filter); filter();
+  }
+  if (page==='library') main.scrollTop = libraryTop;
+  main.addEventListener('click', event=>{
+    const b = (event.target as Element).closest('button');
+    if (!b) return;
+    if (b.hasAttribute('data-back')) back();
+    if (b.dataset.jump) main.querySelector(`#bv-group-${b.dataset.jump}`)?.scrollIntoView({block:'start'});
+    const pick = widgets.find(w=>w.id===b.dataset.pick);
+    if (pick) {
+      main.querySelector('[data-preview]')!.innerHTML = preview(pick);
+      main.querySelectorAll('[data-pick]').forEach(el=>el.setAttribute('aria-pressed',String(el===b)));
+    }
+  });
+  return () => {
+    if (page==='library') libraryTop = location.hash.startsWith('#/beauty/widget/') ? main.scrollTop : 0;
+    if (input) homeQuery = location.hash.startsWith('#/beauty/widget/') ? input.value : '';
+  };
 }
