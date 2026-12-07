@@ -248,6 +248,11 @@ export function walletBalanceValue(): number {
   return roundMoney(value);
 }
 
+/** 同步已由数据库事务提交的余额，不二次写盘。 */
+export function applyCommittedBalance(amount: number): void {
+  walletBalance = amount;
+  emit();
+}
 /** 直接设余额（充值 / 重置用）。负数一律归零，不允许透支 */
 export function setWalletBalance(amount: number): void {
   const next = roundMoney(Math.max(0, Number.isFinite(amount) ? amount : 0));

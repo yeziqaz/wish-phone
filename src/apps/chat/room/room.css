@@ -1382,3 +1382,12 @@
   line-height: 1.6;
   color: var(--ink-3);
 }
+
+.msg-pay { font:inherit; text-align:start; }
+.msg-pay--redpacket { min-height:76px; justify-content:center; position:relative; padding-inline-start:54px; }
+.msg-pay__envelope { position:absolute; inset-inline-start:14px; width:26px; height:19px; border:2px solid currentColor; border-radius:3px; color:var(--warning); overflow:hidden; }
+.msg-pay__envelope::before { content:''; display:block; width:19px; height:19px; margin:-12px auto 0; transform:rotate(45deg); border:2px solid currentColor; }
+.msg-pay--redpacket.is-done .msg-pay__envelope { overflow:visible; }
+.msg-pay--redpacket.is-done .msg-pay__envelope::before { width:15px; height:15px; margin:-9px auto 0; border-width:2px 0 0 2px; }
+.msg-pay.is-done { background:var(--warning-bg); }
+.msg-pay__check { display:inline-grid; place-items:center; width:1.4em; height:1.4em; border:1px solid currentColor; border-radius:50%; }

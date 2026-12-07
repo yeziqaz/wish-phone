@@ -31,7 +31,7 @@ export interface PayRowOptions {
  * 用 span 不用 div：气泡容器 .msg-content 是 flex 纵向排的，
  * 这里所有行都是「一行字」，span + flex 足够，也免得再套一层块。
  */
-function cardHTML(info: PayInfo, clickable: boolean): string {
+function cardHTML(info: PayInfo, clickable: boolean, outgoing: boolean): string {
   const done = info.status !== 'pending';
   const cls = [
     'msg-pay',
@@ -43,12 +43,14 @@ function cardHTML(info: PayInfo, clickable: boolean): string {
     .join(' ');
 
   const note = info.note ? `<span class="msg-pay__note">${esc(info.note)}</span>` : '';
-  return `<span class="${cls}" data-pay data-pay-id="${esc(info.kind)}">
-      <span class="msg-pay__kind">${esc(payKindLabel(info.kind))}</span>
-      <span class="msg-pay__amount">${esc(formatMoney(info.amount))}</span>
-      ${note}
-      <span class="msg-pay__status">${esc(payStatusLabel(info.kind, info.status))}</span>
-    </span>`;
+  const tag = clickable ? 'button' : 'span';
+  const packet = info.kind === 'redpacket';
+  const status = info.status === 'pending' && !outgoing ? '待收款' : payStatusLabel(info.kind, info.status);
+  const body = packet ? `<span class="msg-pay__envelope" aria-hidden="true"></span>
+    <span>${esc(info.note || '恭喜发财')}</span>${done ? `<span>${esc(status)}</span>` : ''}` :
+    `<span class="msg-pay__kind">${info.status === 'received' ? '<span class="msg-pay__check" aria-hidden="true">✓</span>' : ''}${payKindLabel(info.kind)}</span>
+    <span class="msg-pay__amount">${esc(formatMoney(info.amount))}</span>${note}<span class="msg-pay__status">${esc(status)}</span>`;
+  return `<${tag} class="${cls}" ${clickable ? 'type="button" data-pay' : ''}>${body}</${tag}>`;
 }
 
 /**
@@ -81,7 +83,7 @@ export function payRowHTML(options: PayRowOptions): string {
   return `<div class="msg-row ${isUser ? 'msg-row--user' : 'msg-row--assistant'}" data-msg-id="${esc(message.id)}">
     <div class="msg-avatar">${avatar}</div>
     <div class="msg-content">
-      ${cardHTML(info, clickable)}
+      ${cardHTML(info, clickable, isUser)}
     </div>
   </div>`;
 }

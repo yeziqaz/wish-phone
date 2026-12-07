@@ -33,7 +33,8 @@ export interface ViewportDeps {
   input: HTMLTextAreaElement;
   /** 抽屉：抽屉开着时键盘高度不参与计算 */
   drawer: HTMLElement;
-  /** 视口变了要滚到底 */
+  /** 只在原来就在底部时跟随键盘变化。 */
+  isAtBottom: () => boolean;
   onSettled: () => void;
 }
 
@@ -67,6 +68,7 @@ export function watchViewport(deps: ViewportDeps): Viewport {
   const sync = (): void => {
     if (disposed) return;
 
+    const follow = deps.isAtBottom();
     const height = visibleHeight();
     const offset = window.visualViewport?.offsetTop ?? 0;
 
@@ -91,7 +93,7 @@ export function watchViewport(deps: ViewportDeps): Viewport {
       page.classList.toggle('is-keyboard', keyboardOpen);
     }
 
-    deps.onSettled();
+    if (follow) deps.onSettled();
   };
 
   /**

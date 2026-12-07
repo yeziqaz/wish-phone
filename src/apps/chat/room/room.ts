@@ -37,8 +37,9 @@ import {
 } from './bubbles';
 import { isTapMessage, tapNoticeText, tapPromptText } from './tap';
 import { splitIntoBubbles, splitOptionsFor } from './split';
-import { payContentText, payInfoOf, payKindLabel, withPayStatus, type PayInfo, type PayKind } from './pay';
+import { payContentText, payInfoOf, payKindLabel, type PayInfo, type PayKind } from './pay';
 import { openPayPanel } from './pay-panel';
+import { settlePayment } from './pay-store';
 import { payRowHTML } from './pay-bubble';
 
 import { syncThemeColorFromTop } from '../../../ui/theme-color';
@@ -52,7 +53,6 @@ import {
   sendModeValue,
   userAvatarFrame,
   walletBalanceValue,
-  changeWalletBalance,
 } from '../../../core/prefs';
 import { fillPlaceholders } from '../../../core/placeholders';
 import { ApiError } from '../../../ai/errors';
@@ -549,6 +549,7 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
     page: chatPage,
     input,
     drawer,
+    isAtBottom: () => list.scrollHeight - list.scrollTop - list.clientHeight < 4,
     onSettled: scrollToBottom,
   });
 
@@ -626,6 +627,9 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
 
   /* 「看更早的」：一次多放 60 条上去。
      用事件委托挂在列表上，因为按钮每次重画都是新的。 */
+  list.addEventListener('pointerdown', (event) => {
+    if ((event.target as Element).closest('[data-pay]')) suppressBlurReplyUntil = Date.now() + 500;
+  });
   list.addEventListener('click', (event) => {
     const more = (event.target as HTMLElement).closest<HTMLElement>('#chat-more-early');
     if (!more) return;
@@ -895,15 +899,11 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
     // 用户取消了面板：什么都不发生
     if (!draft) return;
     const info: PayInfo = {
-      kind,
+      kind: draft.kind,
       amount: draft.amount,
       note: draft.note,
       status: 'pending',
     };
-    if (!changeWalletBalance(-info.amount)) {
-      showError(`${payKindLabel(kind)}没发出去：余额不够了，去「我 → 钱包」充一点。`);
-      return;
-    }
     const payMessage: Message = {
       id: newId(),
       conversationId: conversation.id,
@@ -912,8 +912,15 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
       createdAt: new Date().toISOString(),
       extra: { pay: { ...info } },
     };
+    try {
+      const result = await settlePayment({send: payMessage});
+      if (!result) throw Error('会话不可用');
+      conversation.updatedAt = result.now;
+    } catch (error) {
+      showError(`${payKindLabel(info.kind)}未发送：${error instanceof Error ? error.message : '保存失败'}`);
+      return;
+    }
     messages.push(payMessage);
-    await putMessage(payMessage);
     // 同 send：这条是直接追加的，没走重画，已画条数要跟着 +1
     renderCount += 1;
     const prev = messages[messages.length - 2];
@@ -923,8 +930,6 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
     }
     list.insertAdjacentHTML('beforeend', rowHTML(payMessage, false));
     scrollToBottom();
-    conversation.updatedAt = Date.now();
-    await putConversation(conversation);
     if (sendModeValue() === 'manual') {
       pendingReply = true;
       syncSendButton();
@@ -1182,18 +1187,24 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
        只认 role === 'assistant' —— 自己发出去的那张，钱早扣了，
        再点一下又入账一次，就凭空造钱了。 */
     const pay = payInfoOf(msg);
-    if (pay && msg.role !== 'user' && pay.status === 'pending') {
-      void (async () => {
-        const nextExtra = withPayStatus(msg, 'received');
-        if (!nextExtra) return;
-        const updated: Message = { ...msg, extra: nextExtra };
-        await putMessage(updated);
-        const idx = messages.findIndex((item) => item.id === msg.id);
-        if (idx >= 0) messages[idx] = updated;
-        // 钱先到账再重画，重画后卡片状态字就是「已收款」
-        changeWalletBalance(pay.amount);
-        renderAllMessages(true);
-      })();
+    if (!multiMode && target.closest('[data-pay]') && pay && msg.role === 'assistant' && pay.status === 'pending') {
+      void settlePayment({claim: msg.id}).then(result => {
+        if (!result || !list.isConnected) return;
+        const idx = messages.findIndex(item => item.id === msg.id);
+        if (idx < 0) return;
+        const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 4;
+        messages[idx] = result.card;
+        conversation.updatedAt = result.now;
+        row.outerHTML = rowHTML(result.card, false);
+        if (result.event) {
+          const prev = messages[messages.length - 1];
+          messages.push(result.event);
+          renderCount++;
+          if (shouldShowTime(prev, result.event)) list.insertAdjacentHTML('beforeend', timeHTML(result.event.createdAt));
+          list.insertAdjacentHTML('beforeend', systemRowHTML(result.event));
+        }
+        if (atEnd) scrollToBottom();
+      }).catch(() => showError('领取未成功，请重试。'));
       return;
     }
     if (multiMode) {
