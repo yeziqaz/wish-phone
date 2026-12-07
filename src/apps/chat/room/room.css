@@ -394,6 +394,9 @@
 
 /* 底部扩展抽屉：仿微信/QQ 网格面板，方框内无缝贴合、无底部长白条 */
 .chat-drawer {
+  /* 固定外框高度，包含底部安全区，不取输入法尺寸。 */
+  height: 260px;
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -402,13 +405,6 @@
   border-top: var(--border-w) solid var(--line);
   box-sizing: border-box;
   overflow: hidden;
-}
-
-/* 抽屉不随键盘动画缩水；软键盘打开时则由可视视口高度映射成键盘上方的可用高度。 */
-.chat-page.is-drawer .chat-drawer {
-  height: max(180px, var(--chat-drawer-keyboard-height, 260px));
-  flex-shrink: 0;
-  box-sizing: border-box;
 }
 
 .message-edit {

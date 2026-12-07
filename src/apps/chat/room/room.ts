@@ -548,7 +548,6 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
   const viewport = watchViewport({
     page: chatPage,
     input,
-    drawer,
     isAtBottom: () => list.scrollHeight - list.scrollTop - list.clientHeight < 4,
     onSettled: scrollToBottom,
   });
@@ -1254,9 +1253,7 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
       input.blur();
       syncDrawerDots();
       viewport.sync();
-      const keyboardHeight = viewport.keyboardHeight();
-      const drawerHeight = keyboardHeight ? Math.max(180, keyboardHeight - (window.visualViewport?.offsetTop ?? 0)) : 260;
-      chatPage.style.setProperty('--chat-drawer-keyboard-height', `${Math.round(drawerHeight)}px`);
+      viewport.settleAfterKeyboard();
       window.setTimeout(scrollToBottom, 50);
     }
   });
