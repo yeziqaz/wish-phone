@@ -1,3 +1,4 @@
+import { getSetting as readPref, setSetting as writePref } from '../core/db';
 import { listWorldbooks, stats } from '../core/db';
 import type { StorageStats } from '../core/db';
 import { formatBytes, must } from '../core/dom';
@@ -28,6 +29,7 @@ export async function mountSettings(root: HTMLElement): Promise<void> {
     stats(),
     listWorldbooks(),
   ]);
+  const ballOn = await readPref('ball.enabled') !== false;
   const barOn = statusBarVisible();
 
   const entryCount = books.reduce((total, book) => total + book.entries.length, 0);
@@ -63,6 +65,7 @@ export async function mountSettings(root: HTMLElement): Promise<void> {
       </div>
 
       <div class="nav-group">
+        <label class="nav-item"><span class="nav-item__text"><span class="nav-item__title">悬浮球</span></span><span class="switch"><input type="checkbox" id="set-ball" ${ballOn ? 'checked' : ''}><span class="switch__track"></span></span></label>
         <label class="nav-item">
           <span class="nav-item__icon">${line('statusbar')}</span>
           <span class="nav-item__text">
@@ -81,6 +84,11 @@ export async function mountSettings(root: HTMLElement): Promise<void> {
       <p class="settings__foot">愿望机 · 纯前端，没有服务器，数据只存在这台设备上</p>
     </div>`;
 
+  must<HTMLInputElement>(root, '#set-ball').onchange = e => {
+    const on = (e.target as HTMLInputElement).checked;
+    window.dispatchEvent(new CustomEvent('ball-enabled', { detail: on }));
+    void writePref('ball.enabled', on);
+  };
   must<HTMLInputElement>(root, '#set-statusbar').addEventListener('change', (e) => {
     // 存下来并广播 —— 如果桌面正开着，它会立刻跟着变
     setStatusBarVisible((e.target as HTMLInputElement).checked);

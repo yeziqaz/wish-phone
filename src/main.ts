@@ -1,3 +1,4 @@
+import { mountAssistive } from "./shell/assistive";
 import './app.css';
 import { migrateLegacyApiConfig, pruneLogs } from './core/db';
 import { migrateProvidersToSites } from './core/api-migrate';
@@ -157,4 +158,4 @@ mountStatusBar();
 // 顺序很重要：先把桌面渲染好（此时它被锁屏盖住），再盖上锁屏。
 // 反过来的话，上滑解锁的那一瞬间底下还是空的，会闪一下白。
 // 将来「要不要锁屏」的开关只影响这一行。
-mountLockscreen();
+mountLockscreen();void mountAssistive();

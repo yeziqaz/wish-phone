@@ -1,4 +1,5 @@
-import { getCharacter } from '../../../core/db';
+import { dialogueMode, modeKey } from './dialogue-mode';
+import { getCharacter, getSetting, setSetting } from '../../../core/db';
 import { esc } from '../../../core/dom';
 import { line } from '../../../ui/icons';
 import { actionNoteVisible, autoReplyOnBlurEnabled, sendModeValue, setActionNoteVisible, setAutoReplyOnBlurEnabled, setSendMode } from '../../../core/prefs';
@@ -59,6 +60,7 @@ export async function mountRoomMenuPage(root: HTMLElement, characterId: string):
           <span class="room-menu-page__chevron">${line('chevron', 16)}</span>
         </button>
         <div class="room-menu-page__settings">
+          <label class="cs-row"><span class="cs-row__title">对话模式</span><select id="dialogue-mode" aria-label="对话模式"><option value="online">线上</option><option value="scene">线下</option><option value="long">长文</option></select></label>
           <label class="cs-row"><span class="cs-row__text"><span class="cs-row__title">动作与心理描写</span><span class="cs-row__sub">像翻译一样显示在气泡下方</span></span><span class="switch"><input type="checkbox" id="menu-action-note" ${actionNoteVisible() ? 'checked' : ''}><span class="switch__track"></span></span></label>
           <label class="cs-row"><span class="cs-row__text"><span class="cs-row__title">手动发送模式</span><span class="cs-row__sub">点击发送按钮请求 AI 回复</span></span><span class="switch"><input type="checkbox" id="menu-manual-send" ${sendModeValue() === 'manual' ? 'checked' : ''}><span class="switch__track"></span></span></label>
           <label class="cs-row"><span class="cs-row__text"><span class="cs-row__title">键盘收起时自动回复</span><span class="cs-row__sub">手动模式下输入框失焦后请求 AI</span></span><span class="switch"><input type="checkbox" id="menu-auto-blur" ${autoReplyOnBlurEnabled() ? 'checked' : ''}><span class="switch__track"></span></span></label>
@@ -69,6 +71,9 @@ export async function mountRoomMenuPage(root: HTMLElement, characterId: string):
       </p>
     </div>`;
 
+  const picker = root.querySelector<HTMLSelectElement>('#dialogue-mode')!;
+  picker.value = dialogueMode(await getSetting(modeKey(characterId)));
+  picker.onchange = () => { void setSetting(modeKey(characterId), dialogueMode(picker.value)); };
   const actionNote = root.querySelector<HTMLInputElement>('#menu-action-note');
   const manualSend = root.querySelector<HTMLInputElement>('#menu-manual-send');
   const autoBlur = root.querySelector<HTMLInputElement>('#menu-auto-blur');

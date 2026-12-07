@@ -135,8 +135,9 @@ export function bubbleRowHTML(options: BubbleRowOptions): string {
   const imageUrl = typeof message.extra?.imageUrl === 'string' ? message.extra.imageUrl : '';
 
   // 用户自己写的括号是他自己的口吻，绝不碰
+  const narrative = message.extra?.dialogueMode === 'long' || message.extra?.dialogueMode === 'scene';
   const parsed =
-    !isUser && !imageUrl
+    !isUser && !imageUrl && !narrative
       ? parseCharacterAction(message.content)
       : { actionText: null, mainText: message.content };
 
@@ -144,7 +145,7 @@ export function bubbleRowHTML(options: BubbleRowOptions): string {
   // 像一个人在连着发几条消息。
   //   用户自己的消息不拆（他怎么发就怎么显示）
   //   wuli 也拆，但单条放宽 —— 它要讲清步骤、贴代码
-  const pieces = !isUser && !imageUrl ? splitIntoBubbles(parsed.mainText, splitOptionsFor(character)) : [];
+  const pieces = !isUser && !imageUrl && !narrative ? splitIntoBubbles(parsed.mainText, splitOptionsFor(character)) : [];
 
   const shape = gradientStyle(isUser);
   const bubble = (text: string): string =>

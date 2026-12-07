@@ -1,4 +1,6 @@
+import { dialogueMode, modeKey, narrativeRules, type DialogueMode } from './dialogue-mode';
 import {
+  getSetting,
   deleteMessage,
   getCharacter,
   getWorld,
@@ -154,7 +156,7 @@ function chatStyleRules(character: Character): string[] {
  *
  * 代码块在两种情况下都整块保留（见 chat-split.ts 的 PASSTHROUGH_PATTERNS）。
  */
-function buildSystem(character: Character, worldDescription: string, lore: string): string {
+function buildSystem(character: Character, worldDescription: string, lore: string, mode: DialogueMode): string {
   const blocks = [
     `你正在扮演「${character.name}」。`,
     character.description.trim() ? `【人设】\n${character.description}` : '',
@@ -168,11 +170,13 @@ function buildSystem(character: Character, worldDescription: string, lore: strin
     character.mesExample.trim() ? `【说话示范】\n${character.mesExample}` : '',
     // 线上聊天不要把动作塞进句子里 —— 动作统一写在最前面的圆括号里，
     // 界面会把它剥出来单独放，气泡里只留说出口的话。
+    ...(mode === 'online' ? [
     '【动作描写】需要动作、神态、环境时，写在整条回复的最前面，用一对圆括号包住，例如「（我把杯子放下，抬眼看你）」。不要写在句子中间，也不要用星号。',
     // 分条规则按角色定位分开（见下方 CHAT_STYLE）：
     // 角色扮演的写短、连发；管家处理问题时一个长气泡说清楚。
     ...chatStyleRules(character),
     '【规则】用第一人称，保持角色口吻和情绪；不要替对方说话；不要解释自己是 AI；语气自然，别长篇大论。',
+    ] : [narrativeRules[mode], '保持角色口吻，不替对方决定行动或说话。']),
   ];
   const userName = displayUserName();
   const charName = character.name || '角色';
@@ -203,11 +207,12 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
       ? await getWorldbooks(character.worldbookIds)
       : [];
 
+  const mode = dialogueMode(await getSetting(modeKey(characterId)));
   const systemFor = (scanText: string): string =>
     buildSystem(
       character,
       world?.description ?? '',
-      renderLore(collectLore(books, scanText)),
+      renderLore(collectLore(books, scanText)), mode,
     );
 
   /* ---------- 会话：一版一个角色一条 ---------- */
@@ -737,6 +742,7 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
         conversationId: conversation.id,
         role: 'assistant',
         content: result.text,
+        extra: { dialogueMode: mode },
         createdAt: new Date().toISOString(),
       };
       messages.push(assistant);
@@ -751,6 +757,10 @@ export async function mountChat(root: HTMLElement, characterId: string): Promise
         list.insertAdjacentHTML('beforeend', timeHTML(assistant.createdAt));
       }
       // 动作永远剥离，气泡里只打「说出口的话」；开关打开时在气泡下方显示翻译样式的动作/心理。
+      if (mode !== 'online') {
+        renderAllMessages();
+        return;
+      }
       const streamed = parseCharacterAction(assistant.content);
       const streamedNote =
         actionNoteVisible() && streamed.actionText ? actionNoteHTML(streamed.actionText) : '';
