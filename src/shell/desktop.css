@@ -85,3 +85,21 @@
   height: var(--tap-min);
   border-radius: var(--radius-md);
 }
+
+.desktop, .desktop * {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.desktop .app, .desktop.is-editing { touch-action: none; }
+.desktop__tools:not([hidden]) { display: flex; align-items: center; justify-content: space-between; }
+.desktop__tools button { min-height: var(--tap-min); padding-inline: var(--sp-4); border: var(--border-w) solid var(--line); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); }
+.desktop__dock { min-height: var(--tap-min); gap: clamp(var(--sp-2), 4vw, var(--sp-8)); }
+.desktop .is-lifted { opacity: .45; }
+.desktop .is-target { outline: 2px dashed var(--ink-2); outline-offset: 2px; }
+.desktop .desktop__ghost { position: fixed; z-index: 10; transform: translate(-50%, -50%); pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .desktop.is-editing .app:not(.desktop__ghost) .app__icon { animation: desktop-wiggle .2s ease-in-out infinite alternate; }
+  .desktop.is-editing .app:nth-child(even) .app__icon { animation-direction: alternate-reverse; }
+}
+@keyframes desktop-wiggle { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }
