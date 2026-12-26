@@ -26,7 +26,7 @@ import { mountMcpView } from './tab-mcp';
    站点 Tab 整合高频运维操作：
    · 顶部 3 格健康看板（总站点 / 正常 / 异常·未测），点击联动筛选
    · 搜索框 + 类型胶囊复合过滤（只重绘列表区，不碰输入框焦点与软键盘）
-   · 折叠式粘贴导入抽屉（有站点默认收起，无站点自动展开引导）
+   · 折叠式粘贴导入抽屉（默认收起，按需展开）
    · 极简站点卡片：右上角收拢外链 / 按需打卡 / 置顶，轻提示走悬浮 Toast
    ========================================================================== */
 
@@ -64,7 +64,7 @@ export async function mountApiPage(
   let healthFilter: HealthFilter = 'all';
   let typeFilter: TypeFilter = 'all';
   let searchQuery = '';
-  let importOpen = sites.length === 0;
+  let importOpen = false;
   let importDraftText = '';
   let toastTimer: number | null = null;
   // 常见接口预设面板是否展开（与粘贴导入卡各自独立，互不影响）
@@ -214,11 +214,11 @@ export async function mountApiPage(
   function sitesListHTML(): string {
     if (sites.length === 0) {
       return `
-        <div class="empty">
-          <p class="empty__title">还没有添加 API 站点</p>
-          <p class="empty__hint">新建站点并填写地址与 Key，保存并拉取模型；进入站点查询模型接口，再到「分配」设置文本模型。</p>
-          <button class="btn jelly" type="button" data-action="add-site">新建站点</button>
-        </div>`;
+        <section class="api-first-site" aria-labelledby="api-first-title">
+          <h2 id="api-first-title">添加第一个 API 站点</h2>
+          <ol><li>填写 API 地址与 Key，保存并拉取模型。</li><li>进入站点，点「查询模型接口」测试连接。</li><li>到「分配」选择文本模型。</li></ol>
+          <button class="btn btn--primary jelly" type="button" data-action="add-site">新建站点</button>
+        </section>`;
     }
 
     const filtered = filterAndSortSites(sites, {
@@ -265,8 +265,9 @@ export async function mountApiPage(
 
   /** 预设面板的展开状态；与导入卡互不干扰 */
   function renderSitesShell(): void {
+    const listSlot = `<div id="api-sites-slot">${sitesListHTML()}</div>`;
     body.innerHTML = `
-      <div id="api-stats-slot">${statsHTML()}</div>
+      ${sites.length ? `<div id="api-stats-slot">${statsHTML()}</div>` : listSlot}
 
       <section class="api-import-accordion">
         <button
@@ -294,7 +295,7 @@ export async function mountApiPage(
             placeholder="我的中转站&#10;https://api.example.com/v1&#10;sk-xxxxxxxx"
           >${esc(importDraftText)}</textarea>
           <div class="field">
-            <button class="btn btn--primary jelly" type="button" id="api-recognize">识别并确认</button>
+            <button class="btn ${sites.length ? 'btn--primary' : ''} jelly" type="button" id="api-recognize">识别并确认</button>
             <p class="field__note" id="api-note"></p>
           </div>
         </div>
@@ -340,7 +341,7 @@ export async function mountApiPage(
           : ''
       }
 
-      <div id="api-sites-slot">${sitesListHTML()}</div>
+      ${sites.length ? listSlot : ''}
     `;
 
     const pasteEl = body.querySelector<HTMLTextAreaElement>('#api-paste');
@@ -522,8 +523,7 @@ export async function mountApiPage(
   async function refresh(note?: string): Promise<void> {
     const prevCount = sites.length;
     [sites, assignments] = await Promise.all([listSites(), listAssignments()]);
-    if (sites.length === 0) importOpen = true;
-    else if (prevCount === 0) importOpen = false;
+    if (sites.length === 0 || prevCount === 0) importOpen = false;
 
     if (tab === 'sites') {
       renderSitesShell();

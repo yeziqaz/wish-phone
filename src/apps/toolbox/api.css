@@ -1593,6 +1593,30 @@
    站点 Tab 重构：健康看板 · 折叠智能导入 · 复合搜索筛选 · 卡片快捷栏 & Key 抽屉
    ========================================================================== */
 
+.api-first-site {
+  display: grid;
+  gap: var(--sp-4);
+  padding: var(--sp-5);
+  border: var(--border-w) solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--ink);
+}
+.api-first-site h2 {
+  margin: 0;
+  font-size: var(--fs-title);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tracking-tight);
+}
+.api-first-site ol {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  padding-inline-start: 1.6em;
+  color: var(--ink-2);
+  font-size: var(--fs-base);
+  line-height: var(--lh-base);
+}
 /* ---------- 顶部 3 格健康看板 ---------- */
 
 .api-stats {
