@@ -214,7 +214,11 @@ export async function mountApiPage(
   function sitesListHTML(): string {
     if (sites.length === 0) {
       return `
-<div class="empty"></div>`;
+        <div class="empty">
+          <p class="empty__title">还没有添加 API 站点</p>
+          <p class="empty__hint">新建站点并填写地址与 Key，保存并拉取模型；进入站点查询模型接口，再到「分配」设置文本模型。</p>
+          <button class="btn jelly" type="button" data-action="add-site">新建站点</button>
+        </div>`;
     }
 
     const filtered = filterAndSortSites(sites, {
@@ -422,6 +426,11 @@ export async function mountApiPage(
       if (actionBtn) {
         const action = actionBtn.dataset.action;
         const siteId = actionBtn.dataset.siteId ?? '';
+
+        if (action === 'add-site') {
+          root.querySelector<HTMLButtonElement>('#api-add')?.click();
+          return;
+        }
 
         if (action === 'reset-filter') {
           healthFilter = 'all';
