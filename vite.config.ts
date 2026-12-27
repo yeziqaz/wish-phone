@@ -12,6 +12,12 @@ export default defineConfig({
   server: {
     host: true, // 让同一网络下的手机能打开
     port: 5173,
+    // 允许 Cloudflare 临时隧道域名（远程调试时经 trycloudflare.com 访问）
+    allowedHosts: ['.trycloudflare.com'],
+    // 账号后端（server/index.js，默认 127.0.0.1:8787）
+    proxy: {
+      '/api': 'http://127.0.0.1:8787',
+    },
   },
   preview: {
     host: true,

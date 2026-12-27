@@ -14,6 +14,8 @@ import { mountRoleList, mountRoleDetail } from './apps/toolbox/assign-roles';
 import { mountCharacterList } from './apps/character/character-list';
 import { mountCharacterEdit } from './apps/character/character-edit';
 import { mountDataStore } from './settings/data-store';
+import { mountAccount } from './settings/account';
+import { restoreSession } from './core/account-api';
 import { mountSettings } from './settings/settings';
 import { mountChatHome } from './apps/chat/home/chat-home';
 import { mountFavoritesView } from './apps/chat/home/favorites-view';
@@ -106,7 +108,8 @@ route(
 route('/chat/:id', ({ params }) => mountChat(app, params.id ?? ''), '/chat');
 route('/help', () => mountPlaceholder('帮助'), HOME);
 
-route('/settings', () => void mountSettings(app), HOME);
+route('/settings', () => mountSettings(app), HOME);
+route('/settings/account', () => mountAccount(app), '/settings');
 route('/settings/data', () => void mountDataStore(app), '/settings');
 route('/world/new', () => void mountWorldEdit(app, 'new'), '/character');
 route('/world/:id', ({ params }) => void mountWorldEdit(app, params.id ?? ''), '/character');
@@ -140,6 +143,8 @@ void migrateLegacyApiConfig();
 void migrateProvidersToSites().catch(() => {});
 // 请求日志按文档 §8.3 只留 30 天，启动时顺手清一次，不用定时器
 void pruneLogs().catch(() => {});
+// 账号：本地 token 换登录状态，失败自动退回游客，不挡桌面
+void restoreSession().catch(() => {});
 // 偏好读进内存，桌面才知道顶部状态栏该不该显示
 void loadPrefs();
 // 内置世界 + 内置角色（wuli）。幂等；失败不挡桌面，

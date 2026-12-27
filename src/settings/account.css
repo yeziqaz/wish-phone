@@ -1,0 +1,51 @@
+/* ==========================================================================
+   账号页样式。只补账号特有的：头像圆块、登录表单间距。
+   颜色一律走 tokens，不写裸色值。
+   ========================================================================== */
+
+.account {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding:
+    calc(var(--statusbar-h) + var(--sp-4))
+    var(--sp-5)
+    calc(env(safe-area-inset-bottom) + var(--sp-6));
+}
+
+.account__form {
+  margin-top: var(--sp-4);
+}
+
+.account__profile {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-5) var(--sp-4);
+  margin-bottom: var(--sp-5);
+  background: var(--surface);
+  border: var(--border-w) solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.account__avatar {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: var(--fs-title);
+  font-weight: var(--fw-semibold);
+}
+
+.account__name {
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-medium);
+}
+
+.account .page-foot {
+  margin-top: auto;
+  padding-top: var(--sp-6);
+}

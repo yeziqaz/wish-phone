@@ -7,12 +7,21 @@
 
 ## 0. 这个项目是什么
 
-**愿望机（WishPhone）** 是一个免费开源、**纯前端零后端**的 AI 小手机。
+**愿望机（WishPhone）** 是一个免费开源的 AI 小手机，前端为主、带一个轻量账号后端。
 
-- 用户自己填自己的 OpenAI 兼容 API（地址 / Key / 模型）—— **我们没有服务器**
-- 所有数据存在用户设备的 IndexedDB 里
+- 用户自己填自己的 OpenAI 兼容 API（地址 / Key / 模型）
+- 聊天等业务数据存在用户设备的 IndexedDB 里
+- 账号（用户名 + 密码哈希、登录会话）存在**自建后端**：`server/`，见 §0.1
 - 一份 Vite 静态产物，同时支撑三条发布线：静态站点（Vercel / Netlify / GitHub Pages）、PWA、Capacitor 套壳 APK
 - 视觉基调：**黑白灰 + 描边线框**
+
+### 0.1 账号后端（server/）
+
+- **零第三方依赖**：只用 Node 内置模块（`node:http` + `node:sqlite`），Node 24+ 直接跑
+- 运行：`node server/index.js`（默认 `127.0.0.1:8787`），开发时 Vite 把 `/api` 代理过去
+- 接口：`POST /api/register`、`POST /api/login`、`GET /api/me`、`POST /api/logout`
+- 密码 scrypt 加盐哈希，绝不存明文；会话 token 30 天有效
+- 前端对应代码：`src/core/account-api.ts`（token 存 IndexedDB settings 表，放 `Authorization` 头）
 
 ---
 
@@ -26,6 +35,7 @@
 | 状态 | 手写 store（约 40 行） | 见宪法 §2 |
 | 路由 | **hash 路由** | GitHub Pages 零配置；Capacitor 自定义 scheme 改不了 URL 路径 |
 | 打包 | Capacitor 8（Android） | `server.androidScheme` 保持默认 `https` |
+| 账号后端 | Node 内置 `node:http` + `node:sqlite` | 零依赖，见 §0.1 |
 | 图标 | **内联 SVG**（Lucide，ISC） | 按需复制进 `src/ui/icons/` |
 
 **明确禁止引入**（除非用户明确要求并说明理由）：
@@ -73,7 +83,9 @@ src/
 ### 四条铁律
 
 1. **`core/` 和 `ai/` 不许 import 任何 UI 代码** —— 它们必须能在没有 DOM 的环境里测试。
-2. **`src/ai/client.ts` 是全项目唯一能发 HTTP 的地方。** 将来加代理、兼容模式、Keystore，只改这一个文件。任何在别处冒出来的 `fetch(` 都是违规。
+2. **`src/ai/client.ts` 是 AI 请求的唯一出口。** 将来加代理、兼容模式、Keystore，只改这一个文件。
+   唯一例外：`src/core/account-api.ts` 管账号后端的 `/api/*` 请求（见 §0.1）。
+   除这两个文件外，任何别处冒出来的 `fetch(` 都是违规。
 3. **APP 之间不许互相 import。** `apps/chat/` 不能引 `apps/character/`，反之亦然。
    共享的东西按用途下沉：纯数据/算法 → `core/`，界面原子 → `ui/`，
    **跨 APP 的弹层**（如模型选择器）→ 目前暂放 `apps/toolbox/`，是已知例外，见 §2.1。
@@ -86,6 +98,7 @@ src/
 | 位置 | 例外 | 原因 |
 |---|---|---|
 | `apps/chat/room/room.ts` | import `apps/toolbox/model-picker` | 模型选择器是跨 APP 的弹层，还没下沉到 `ui/`（它带 `api.css`，搬过去会违反「ui 不引 app 样式」） |
+| `src/core/account-api.ts` | 除 `ai/client.ts` 外唯一发 HTTP 的地方 | 账号后端 `/api/*` 与 AI 请求是两条线，见 §0.1 |
 
 ### 2.2 加一个新 APP 要做什么
 
@@ -226,6 +239,8 @@ src/
 4. **不许进构建产物** —— `.env` 里的 `VITE_*` 会被**内联进 bundle**，等于公开。
 
 Key 只从本地存储读、只放 `Authorization` 头。网络请求必须带 `credentials: 'omit'`。
+
+**账号 token 适用同一套规矩**：存 IndexedDB、只放 `Authorization` 头、不进 URL 和日志。密码绝不发往 AI 接口，只在 `/api/register`、`/api/login` 的 HTTPS 请求体里出现。
 
 另外：**不许用任何公共 CORS 代理** —— 那等于把用户的 Key 白送给第三方。
 

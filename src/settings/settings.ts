@@ -1,7 +1,8 @@
 import { getSetting as readPref, setSetting as writePref } from '../core/db';
 import { listWorldbooks, stats } from '../core/db';
 import type { StorageStats } from '../core/db';
-import { formatBytes, must } from '../core/dom';
+import { accountStore } from '../core/account-api';
+import { formatBytes, must, setText } from '../core/dom';
 import { setStatusBarVisible, statusBarVisible } from '../core/prefs';
 import { line } from '../ui/icons';
 import './settings.css';
@@ -14,6 +15,10 @@ import './settings.css';
      轻（就一个开关）→ 就地一行
 
    所以这个文件永远只应该长成一张清单的样子。
+
+   账号放在最顶部的卡片位：
+   基础功能（聊天、角色卡）免登录直接用；论坛、跨设备同步这类附加功能
+   才需要账号 —— 卡片跟着登录状态实时变。
    ========================================================================== */
 
 /** 顶部状态栏的开关存在 core/prefs.ts 里，桌面和这里共用同一个来源 */
@@ -24,7 +29,7 @@ function dataSummary(storage: StorageStats): string {
   return `${total} 条记录 · 占用 ${formatBytes(storage.usageBytes)}`;
 }
 
-export async function mountSettings(root: HTMLElement): Promise<void> {
+export async function mountSettings(root: HTMLElement): Promise<() => void> {
   const [storage, books] = await Promise.all([
     stats(),
     listWorldbooks(),
@@ -43,8 +48,16 @@ export async function mountSettings(root: HTMLElement): Promise<void> {
         <h1 class="topbar__title">设置</h1>
       </header>
 
-      <div class="nav-group">
+      <button class="settings__account" type="button" data-go="/settings/account">
+        <span class="settings__account-avatar" id="settings-account-avatar"></span>
+        <span class="settings__account-text">
+          <span class="settings__account-name" id="settings-account-name"></span>
+          <span class="settings__account-sub" id="settings-account-sub"></span>
+        </span>
+        <span class="settings__account-tail">${line('chevron', 18)}</span>
+      </button>
 
+      <div class="nav-group">
         <button class="nav-item" type="button" data-go="/settings/data">
           <span class="nav-item__icon">${line('data')}</span>
           <span class="nav-item__text">
@@ -81,7 +94,7 @@ export async function mountSettings(root: HTMLElement): Promise<void> {
         </label>
       </div>
 
-      <p class="settings__foot">愿望机 · 纯前端，没有服务器，数据只存在这台设备上</p>
+      <p class="settings__foot">愿望机 · 聊天记录只存在这台设备上，账号在云端</p>
     </div>`;
 
   must<HTMLInputElement>(root, '#set-ball').onchange = e => {
@@ -94,5 +107,21 @@ export async function mountSettings(root: HTMLElement): Promise<void> {
     setStatusBarVisible((e.target as HTMLInputElement).checked);
   });
 
+  // 账号卡片跟着登录状态实时变
+  const syncAccount = (): void => {
+    const { status, username } = accountStore.get();
+    const authed = status === 'authed' && username;
+    setText(root.querySelector('#settings-account-avatar'), authed ? username.slice(0, 1).toUpperCase() : '');
+    root.querySelector('#settings-account-avatar')?.classList.toggle('is-guest', !authed);
+    setText(root.querySelector('#settings-account-name'), authed ? username : '未登录');
+    setText(
+      root.querySelector('#settings-account-sub'),
+      authed ? '账号已就绪，同步等功能陆续开放' : '基础功能免登录，登录后可跨设备使用',
+    );
+  };
+  const offAccount = accountStore.subscribe(syncAccount);
+  syncAccount();
 
+  // 返回清理函数：路由切走时撤掉订阅，免得反复进入页面时越叠越多
+  return offAccount;
 }
